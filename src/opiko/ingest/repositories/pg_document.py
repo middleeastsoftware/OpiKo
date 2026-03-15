@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from opiko.ingest.db.pg_models import DocumentModel, DocumentStatus
 from opiko.ingest.models import Document
-from opiko.ingest.repositories import PgRepoBase
+from opiko.ingest.repositories.pg_base import PgRepoBase
 
 
 class PgDocumentRepo(PgRepoBase):

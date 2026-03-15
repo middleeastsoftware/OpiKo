@@ -1,27 +1,20 @@
 """Repository layer for the ingest module."""
 
-from __future__ import annotations
+from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
+from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
+from opiko.ingest.repositories.pg_base import PgRepoBase
+from opiko.ingest.repositories.pg_chunk import PgChunkRepo
+from opiko.ingest.repositories.pg_document import PgDocumentRepo
+from opiko.ingest.repositories.pg_job import PgJobRepo
+from opiko.ingest.repositories.vector_store import BaseVectorStore, QdrantVectorStore
 
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
-
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from opiko.ingest.db.pg_session import get_session
-
-
-class PgRepoBase:
-    """Base class for PostgreSQL repositories."""
-
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
-        self._factory = session_factory
-
-    @asynccontextmanager
-    async def _session_scope(
-        self, session: AsyncSession | None = None
-    ) -> AsyncGenerator[AsyncSession]:
-        if session is not None:
-            yield session
-        else:
-            async with get_session(self._factory) as s:
-                yield s
+__all__ = [
+    "BaseVectorStore",
+    "MongoEnrichmentRepo",
+    "MongoMetadataRepo",
+    "PgChunkRepo",
+    "PgDocumentRepo",
+    "PgJobRepo",
+    "PgRepoBase",
+    "QdrantVectorStore",
+]
