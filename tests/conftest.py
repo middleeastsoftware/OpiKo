@@ -1,1 +1,1 @@
-"""Shared test fixtures for OpiKo."""
+"""Shared test fixtures."""

@@ -203,7 +203,8 @@ class TestDocxLoader:
         mock_document = MagicMock()
         mock_document.paragraphs = [mock_para1, mock_para2, mock_para3]
 
-        with patch("opiko.ingest.loaders.docx.docx.Document", return_value=mock_document):
+        docx_target = "opiko.ingest.loaders.docx.docx.Document"
+        with patch(docx_target, return_value=mock_document):
             loader = DocxLoader()
             doc = await loader.load("test.docx")
 
