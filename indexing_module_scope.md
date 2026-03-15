@@ -1,18 +1,8 @@
-# Modular RAG System — Indexing Module Scope Document
+# OpiKo — Ingest Module Scope Document (v2)
 
 ## Project Overview
 
-This document defines the complete scope for the **Indexing Module** (Module 1 of 7) in a modular RAG system. It serves as the authoritative task specification for implementation.
-
-### System Architecture (7 Modules)
-
-1. **Indexing** ← this document
-2. Router
-3. Pre-retrieval
-4. Retrieval
-5. Post-retrieval
-6. Generation
-7. Evaluator
+This document defines the complete scope for the **ingest** module (Module 1 of 7) in OpiKo, a modular RAG system. This is the v2 spec incorporating PostgreSQL, MongoDB, and Vector Store as three separate storage layers.
 
 ---
 
@@ -23,511 +13,682 @@ This document defines the complete scope for the **Indexing Module** (Module 1 o
 | Decision | Choice |
 |----------|--------|
 | Package manager | **uv + pyproject.toml** |
-| Python version | **3.12** |
-| Project structure | **Modular monolith** — single repo, each module is a Python package under `src/` |
+| Python version | **3.13** |
+| Project structure | **Modular monolith** under `src/opiko/` |
 
 ### 1.2 Project Layout
 
 ```
-modular-rag/
+opiko/
 ├── pyproject.toml
 ├── uv.lock
-├── .env
-├── .env.example
+├── .env / .env.example
+├── CLAUDE.md
+├── indexing_module_scope.md
 ├── Dockerfile
-├── docker-compose.yml
+├── docker-compose.yml               # opiko-app + postgres + mongodb + qdrant
 ├── Makefile
 ├── README.md
+├── alembic/                          # PG migrations
+│   ├── alembic.ini
+│   ├── env.py
+│   └── versions/
+├── profiles/                         # Source profiles
+│   ├── default.yaml
+│   ├── legal_docs.yaml
+│   └── web_content.yaml
 ├── src/
-│   └── modular_rag/
+│   └── opiko/
 │       ├── __init__.py
-│       ├── cli.py                  # Click CLI entry point
-│       ├── config.py               # Pydantic Settings
-│       ├── shared/                  # Shared utilities, interfaces, base classes
+│       ├── cli.py                    # Click CLI
+│       ├── health.py                 # Health check endpoint
+│       ├── shared/
 │       │   ├── __init__.py
-│       │   ├── interfaces.py        # Abstract base classes / protocols
-│       │   ├── models.py            # Shared Pydantic models (Document, Chunk, etc.)
-│       │   └── logging.py           # loguru configuration
-│       ├── indexing/                 # Module 1
+│       │   ├── config.py             # OpiKoSettings
+│       │   ├── profiles.py           # Source profile loader
+│       │   ├── protocols.py          # Cross-cutting protocols
+│       │   ├── logging.py            # loguru config
+│       │   └── telemetry.py          # OpenTelemetry setup
+│       ├── ingest/                   # CURRENT FOCUS
 │       │   ├── __init__.py
-│       │   ├── pipeline.py          # Orchestrates the indexing flow
-│       │   ├── loaders/             # Document loaders
+│       │   ├── models.py             # Pydantic models: Document, Chunk, EmbeddedChunk, etc.
+│       │   ├── pipeline.py           # Streaming pipeline orchestrator
+│       │   ├── queue.py              # Async queue/channel between pipeline steps
+│       │   ├── coordinator.py        # Cross-store transactional coordinator
+│       │   ├── loaders/
 │       │   │   ├── __init__.py
-│       │   │   ├── base.py          # BaseLoader interface
-│       │   │   ├── pdf_loader.py
-│       │   │   ├── docx_loader.py
-│       │   │   ├── markdown_loader.py
-│       │   │   ├── url_loader.py
-│       │   │   └── cloud_loader.py  # S3/GCS
-│       │   ├── chunking/            # Chunking strategies
+│       │   │   ├── base.py           # BaseLoader
+│       │   │   ├── pdf.py
+│       │   │   ├── docx.py
+│       │   │   ├── markdown.py
+│       │   │   ├── url.py
+│       │   │   ├── cloud.py          # S3/GCS
+│       │   │   └── registry.py       # LoaderRegistry
+│       │   ├── chunking/
 │       │   │   ├── __init__.py
-│       │   │   ├── base.py          # BaseChunker interface
-│       │   │   ├── semantic.py      # Semantic chunking (primary)
-│       │   │   └── recursive.py     # Fallback recursive splitter
-│       │   ├── embeddings/          # Embedding providers
+│       │   │   ├── base.py           # BaseChunker
+│       │   │   ├── semantic.py
+│       │   │   └── recursive.py
+│       │   ├── embeddings/
 │       │   │   ├── __init__.py
-│       │   │   ├── base.py          # BaseEmbedder interface
+│       │   │   ├── base.py           # BaseEmbedder
 │       │   │   ├── openai.py
 │       │   │   ├── cohere.py
-│       │   │   └── local.py         # HuggingFace / sentence-transformers
-│       │   ├── enrichment/          # Metadata enrichment
+│       │   │   ├── local.py
+│       │   │   └── factory.py        # get_embedder()
+│       │   ├── enrichment/
 │       │   │   ├── __init__.py
-│       │   │   ├── summarizer.py    # Auto-summary per chunk
-│       │   │   └── entity_extractor.py  # Keyword/entity tagging
-│       │   ├── stores/              # Vector store adapters
+│       │   │   ├── base.py           # BaseEnricher
+│       │   │   ├── summarizer.py     # LLM-based or local
+│       │   │   ├── extractor.py      # spaCy / KeyBERT / LLM
+│       │   │   └── scheduler.py      # Async enrichment job scheduler
+│       │   ├── repositories/
 │       │   │   ├── __init__.py
-│       │   │   ├── base.py          # BaseVectorStore interface
-│       │   │   ├── qdrant.py
-│       │   │   ├── chroma.py
-│       │   │   └── weaviate.py
-│       │   └── tracker.py           # Incremental indexing state tracker
-│       ├── router/                   # Module 2 (future)
-│       ├── pre_retrieval/            # Module 3 (future)
-│       ├── retrieval/                # Module 4 (future)
-│       ├── post_retrieval/           # Module 5 (future)
-│       ├── generation/               # Module 6 (future)
-│       └── evaluator/                # Module 7 (future)
+│       │   │   ├── pg_document.py    # PgDocumentRepo
+│       │   │   ├── pg_chunk.py       # PgChunkRepo
+│       │   │   ├── pg_job.py         # PgJobRepo
+│       │   │   ├── mongo_metadata.py # MongoMetadataRepo
+│       │   │   ├── mongo_enrichment.py # MongoEnrichmentRepo
+│       │   │   └── vector_store.py   # VectorChunkRepo
+│       │   ├── db/
+│       │   │   ├── __init__.py
+│       │   │   ├── pg_models.py      # SQLAlchemy table models
+│       │   │   ├── pg_session.py     # Async session factory + pool
+│       │   │   ├── mongo_client.py   # Motor client + pool
+│       │   │   └── connections.py    # Connection manager (all 3 pools)
+│       │   ├── jobs/
+│       │   │   ├── __init__.py
+│       │   │   ├── embed_job.py      # Background embedding job
+│       │   │   └── enrich_job.py     # Background enrichment job
+│       │   └── tracker.py            # Incremental indexing (uses PG now)
+│       ├── route/                     # empty placeholder
+│       │   └── __init__.py
+│       ├── pre_retrieve/              # empty placeholder
+│       │   └── __init__.py
+│       ├── retrieve/                  # empty placeholder
+│       │   └── __init__.py
+│       ├── refine/                    # empty placeholder
+│       │   └── __init__.py
+│       ├── generate/                  # empty placeholder
+│       │   └── __init__.py
+│       └── evaluate/                  # empty placeholder
+│           └── __init__.py
 ├── tests/
 │   ├── conftest.py
-│   ├── unit/
-│   │   └── indexing/
-│   └── integration/
-│       └── indexing/
-└── data/
-    └── sample_docs/                  # Test documents
+│   ├── unit/ingest/
+│   └── integration/ingest/
+└── data/sample_docs/
 ```
 
-### 1.3 Configuration Management
+### 1.3 Configuration
 
 | Decision | Choice |
 |----------|--------|
-| Config system | **Pydantic Settings v2 + .env** |
-| Secret management | `.env` file (git-ignored), `.env.example` committed |
-| Config validation | Pydantic validators with clear error messages |
-
-**Config structure:**
+| Config class | `OpiKoSettings` (Pydantic Settings v2) |
+| Env prefix | `OPIKO_` |
+| Source profiles | YAML files in `profiles/` directory |
 
 ```python
-class Settings(BaseSettings):
+class OpiKoSettings(BaseSettings):
     # General
-    app_name: str = "modular-rag"
+    app_name: str = "opiko"
     log_level: str = "INFO"
-    
+
+    # PostgreSQL
+    pg_host: str = "localhost"
+    pg_port: int = 5432
+    pg_user: str = "opiko"
+    pg_password: str = "opiko"
+    pg_database: str = "opiko"
+    pg_pool_size: int = 10
+
+    # MongoDB
+    mongo_host: str = "localhost"
+    mongo_port: int = 27017
+    mongo_database: str = "opiko"
+    mongo_pool_size: int = 10
+
+    # Vector Store
+    vector_provider: Literal["qdrant", "chroma"] = "qdrant"
+    vector_host: str = "localhost"
+    vector_port: int = 6333
+
     # Embedding
     embedding_provider: Literal["openai", "cohere", "local"] = "openai"
     embedding_model: str = "text-embedding-3-small"
     embedding_dimension: int = 1536
     embedding_batch_size: int = 100
-    
+
     # Chunking
     chunk_size: int = 512
     chunk_overlap: int = 64
     chunking_strategy: Literal["semantic", "recursive"] = "semantic"
-    
-    # Vector Store
-    vector_store_provider: Literal["qdrant", "chroma", "weaviate"] = "qdrant"
-    vector_store_host: str = "localhost"
-    vector_store_port: int = 6333
-    collection_name: str = "default"
-    
-    # Document Sources
-    local_docs_path: str = "./data/documents"
-    s3_bucket: str | None = None
-    s3_region: str | None = None
-    
+
+    # Enrichment
+    enrichment_summary_enabled: bool = False
+    enrichment_summary_provider: Literal["openai", "anthropic", "local"] = "openai"
+    enrichment_entities_enabled: bool = False
+    enrichment_entities_provider: Literal["spacy", "keybert", "llm"] = "spacy"
+    enrichment_keywords_enabled: bool = False
+    enrichment_keywords_provider: Literal["keybert", "tfidf", "llm"] = "keybert"
+
+    # Pipeline
+    max_concurrent_loads: int = 10
+    write_batch_threshold: int = 100  # micro-batch above this
+    write_batch_size: int = 50
+    skip_failed_docs: bool = True
+
     # API Keys
     openai_api_key: str | None = None
     cohere_api_key: str | None = None
-    
-    # Indexing
-    max_concurrent_tasks: int = 10
-    skip_failed_docs: bool = True
-    
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="RAG_")
+    anthropic_api_key: str | None = None
+
+    # Telemetry
+    otel_enabled: bool = False
+    otel_endpoint: str = "http://localhost:4317"
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="OPIKO_")
 ```
 
-### 1.4 Logging
+### 1.4 Source Profiles
 
-| Decision | Choice |
-|----------|--------|
-| Framework | **loguru** |
-| Format | Structured JSON for production, colored for dev |
-| Levels | DEBUG / INFO / WARNING / ERROR per module |
+```yaml
+# profiles/legal_docs.yaml
+name: legal_docs
+description: "Legal documents - larger chunks, thorough enrichment"
+chunking:
+  strategy: semantic
+  chunk_size: 1024
+  chunk_overlap: 128
+enrichment:
+  summary_enabled: true
+  entities_enabled: true
+  keywords_enabled: true
+sources:
+  - type: local
+    path: ./data/legal/
+  - type: s3
+    bucket: opiko-legal
+    prefix: contracts/
+```
 
-### 1.5 CLI Entry Point
+### 1.5 Docker Compose
 
-| Decision | Choice |
-|----------|--------|
-| Framework | **Click** |
-| Commands | `index run`, `index status`, `index reset`, `index add-source` |
+| Service | Image | Port |
+|---------|-------|------|
+| opiko-app | python:3.12-slim | — |
+| postgres | postgres:16 | 5432 |
+| mongodb | mongo:7 | 27017 |
+| qdrant | qdrant/qdrant | 6333, 6334 |
 
-### 1.6 Testing & Code Quality
+### 1.6 Testing & Quality
 
-| Decision | Choice |
-|----------|--------|
-| Testing | **pytest** with async support (pytest-asyncio) |
-| Linting | **ruff** (replaces flake8, isort, black) |
-| Type checking | **mypy** (strict mode) |
-| Pre-commit | Yes — ruff + mypy hooks |
-| Coverage target | 80%+ for indexing module |
-
-### 1.7 Docker
-
-| Decision | Choice |
-|----------|--------|
-| Strategy | **Docker from day 1** |
-| Compose services | app, qdrant (default vector DB), redis (optional cache) |
-| Base image | `python:3.12-slim` |
-| Dev workflow | `docker compose up` starts everything |
+| Tool | Purpose |
+|------|---------|
+| pytest + pytest-asyncio | Testing |
+| ruff | Linting + formatting |
+| mypy (strict) | Type checking |
+| Alembic | PG migrations |
+| Coverage target | 80%+ |
 
 ---
 
-## 2. Document Ingestion
+## 2. Storage Architecture
 
-### 2.1 Supported Document Types
+### 2.1 PostgreSQL — Source of Truth
 
-| Type | Library | Priority |
-|------|---------|----------|
-| **PDF** | `pymupdf` (PyMuPDF) | Launch |
-| **DOCX** | `python-docx` | Launch |
-| **Markdown / TXT** | Built-in + `markdown-it-py` | Launch |
+**Driver**: SQLAlchemy 2.0 (async) + asyncpg
+**Migrations**: Alembic
 
-### 2.2 Document Sources
+#### Table: `documents`
 
-| Source | Implementation | Priority |
-|--------|---------------|----------|
-| **Local filesystem** | `pathlib` + `watchdog` (optional) | Launch |
-| **S3 / GCS** | `boto3` / `google-cloud-storage` | Launch |
-| **URLs** | `httpx` + `beautifulsoup4` + `trafilatura` | Launch |
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID | PK, default uuid4 |
+| `source` | VARCHAR(1024) | File path, URL, S3 key |
+| `file_type` | ENUM | pdf, docx, markdown, txt, html, url |
+| `content_hash` | VARCHAR(64) | SHA-256 of raw content |
+| `status` | ENUM | pending, loading, chunking, enriching, embedding, storing, completed, failed |
+| `total_chunks` | INTEGER | Count after chunking |
+| `profile` | VARCHAR(100) | Source profile name used |
+| `created_at` | TIMESTAMPTZ | |
+| `updated_at` | TIMESTAMPTZ | |
 
-### 2.3 Loader Interface
+Indexes: `content_hash`, `status`, `source`, `created_at`
+
+#### Table: `chunks`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID | PK |
+| `document_id` | UUID | FK → documents.id, ON DELETE CASCADE |
+| `content` | TEXT | Full chunk text |
+| `chunk_index` | INTEGER | Position within document |
+| `content_hash` | VARCHAR(64) | SHA-256 of chunk content |
+| `section_title` | VARCHAR(500) | Nearest heading |
+| `page_number` | INTEGER | Nullable |
+| `embedding_model` | VARCHAR(100) | Which model embedded this, nullable until embedded |
+| `embedding_status` | ENUM | pending, processing, completed, failed |
+| `enrichment_status` | ENUM | pending, processing, completed, failed, skipped |
+| `parent_id` | UUID | Nullable, future parent-child |
+| `created_at` | TIMESTAMPTZ | |
+
+Indexes: `document_id`, `embedding_status`, `enrichment_status`, `content_hash`
+
+#### Table: `ingest_jobs`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID | PK |
+| `status` | ENUM | running, completed, failed, partial |
+| `profile` | VARCHAR(100) | Source profile used |
+| `total_docs` | INTEGER | |
+| `succeeded` | INTEGER | |
+| `failed` | INTEGER | |
+| `skipped` | INTEGER | |
+| `started_at` | TIMESTAMPTZ | |
+| `completed_at` | TIMESTAMPTZ | Nullable |
+| `duration_seconds` | FLOAT | |
+
+#### Table: `ingest_errors`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID | PK |
+| `job_id` | UUID | FK → ingest_jobs.id |
+| `document_id` | UUID | FK → documents.id, nullable |
+| `error_type` | VARCHAR(200) | Exception class name |
+| `message` | TEXT | Error message |
+| `traceback` | TEXT | Full traceback |
+| `step` | ENUM | loading, chunking, enriching, embedding, storing |
+| `created_at` | TIMESTAMPTZ | |
+
+### 2.2 MongoDB — Flexible Metadata & Enrichment
+
+**Driver**: Motor (async pymongo)
+
+#### Collection: `document_metadata`
+
+```json
+{
+  "document_id": "uuid",
+  "raw_metadata": { },
+  "custom_tags": ["tag1", "tag2"],
+  "file_size_bytes": 12345,
+  "page_count": 42,
+  "language_detected": "en",
+  "source_profile": "legal_docs",
+  "extra": { }
+}
+```
+
+Index: `document_id` (unique)
+
+#### Collection: `chunk_enrichments`
+
+```json
+{
+  "chunk_id": "uuid",
+  "document_id": "uuid",
+  "summary": "Auto-generated summary text",
+  "entities": ["OpenAI", "GPT-4", "San Francisco"],
+  "keywords": ["language model", "transformer", "attention"],
+  "enrichment_versions": {
+    "summary": { "provider": "openai", "model": "gpt-4o-mini", "version": "2024-01-01" },
+    "entities": { "provider": "spacy", "model": "en_core_web_sm", "version": "3.7.0" },
+    "keywords": { "provider": "keybert", "model": "all-MiniLM-L6-v2", "version": "1.0" }
+  },
+  "custom_annotations": { },
+  "updated_at": "datetime"
+}
+```
+
+Indexes: `chunk_id` (unique), `document_id`, `entities`, `keywords`
+
+### 2.3 Vector Store — Embeddings Only
+
+**Default**: Qdrant (self-hosted Docker)
+**Collection strategy**: Separate collection per embedding model (e.g., `opiko_text-embedding-3-small`)
+
+Each vector point:
+```json
+{
+  "id": "chunk_uuid",
+  "vector": [0.1, 0.2, ...],
+  "payload": {
+    "document_id": "uuid",
+    "chunk_index": 0,
+    "source": "path/to/file.pdf"
+  }
+}
+```
+
+Minimal payload in vector store — full data lives in PG and Mongo.
+
+### 2.4 Cross-Store Consistency
+
+Transactional coordinator ensures all-or-nothing writes:
 
 ```python
-from abc import ABC, abstractmethod
-from modular_rag.shared.models import RawDocument
+class StoreCoordinator:
+    """Coordinates writes across PG, Mongo, and Vector Store."""
 
-class BaseLoader(ABC):
-    @abstractmethod
-    async def load(self, source: str) -> list[RawDocument]:
-        """Load documents from a source path/URL."""
-        ...
-    
-    @abstractmethod
-    def supports(self, source: str) -> bool:
-        """Check if this loader handles the given source."""
-        ...
+    async def write_document(self, doc, chunks, metadata):
+        pg_session = await self.pg_pool.begin()
+        try:
+            # 1. Write to PG
+            await self.pg_doc_repo.upsert(doc, session=pg_session)
+            await self.pg_chunk_repo.bulk_insert(chunks, session=pg_session)
+            # 2. Write to Mongo
+            await self.mongo_metadata_repo.upsert(metadata)
+            # 3. Commit PG
+            await pg_session.commit()
+        except Exception:
+            await pg_session.rollback()
+            # Compensate: delete from Mongo if PG rolled back
+            await self.mongo_metadata_repo.delete(doc.id)
+            raise
 ```
 
-### 2.4 Corpus & Scale
-
-| Parameter | Value |
-|-----------|-------|
-| Expected corpus size | **Tens of thousands+ documents** |
-| Document size range | Mixed (KB to 100+ pages) |
-| Language | **English only** |
-| Incremental indexing | **Yes** — add, update, delete support |
-| Deduplication | Hash-based (content hash per document) |
-| Idempotency | Re-indexing same document = no duplicates |
+Note: Vector Store writes happen in background jobs (lazy embedding), so they're outside this transaction. If an embedding job fails, the chunk stays in PG with `embedding_status=failed` for retry.
 
 ---
 
-## 3. Chunking Strategy
+## 3. Streaming Pipeline
 
-### 3.1 Primary Strategy
+### 3.1 Pipeline Architecture
 
-| Decision | Choice |
-|----------|--------|
-| Primary chunker | **Semantic chunking** (embedding-based sentence grouping) |
-| Fallback chunker | Recursive character splitter |
-| Chunk size | **Configurable per pipeline** (default: 512 tokens) |
-| Chunk overlap | Configurable (default: 64 tokens) |
-| Structure-aware | Respect headers, tables, code blocks where possible |
+```
+[Source Discovery]
+       ↓
+[Async Queue: raw sources]
+       ↓
+[Document Loader Pool] ← concurrent, semaphore-limited
+       ↓
+[Async Queue: loaded documents]
+       ↓
+[Chunker] ← sequential per document
+       ↓
+[Async Queue: chunks]
+       ↓
+[Store Coordinator] ← adaptive batching (PG + Mongo write)
+       ↓
+[Background Job: Embedder] ← picks up chunks with embedding_status=pending
+       ↓
+[Vector Store write]
+       ↓
+[Background Job: Enricher] ← picks up chunks with enrichment_status=pending
+       ↓
+[Mongo enrichment update]
+```
 
-### 3.2 Semantic Chunking Approach
-
-1. Split document into sentences
-2. Compute embeddings for each sentence
-3. Calculate cosine similarity between consecutive sentences
-4. Split at points where similarity drops below a configurable threshold
-5. Merge small chunks to meet minimum size
-
-### 3.3 Chunker Interface
+### 3.2 Async Queue Implementation
 
 ```python
-from abc import ABC, abstractmethod
-from modular_rag.shared.models import RawDocument, Chunk
+import asyncio
 
-class BaseChunker(ABC):
-    @abstractmethod
-    async def chunk(self, document: RawDocument) -> list[Chunk]:
-        """Split a document into chunks."""
-        ...
+class PipelineQueue[T]:
+    """Typed async queue between pipeline stages."""
+
+    def __init__(self, maxsize: int = 100):
+        self._queue: asyncio.Queue[T | None] = asyncio.Queue(maxsize=maxsize)
+
+    async def put(self, item: T) -> None: ...
+    async def get(self) -> T | None: ...  # None = sentinel for shutdown
+    async def close(self) -> None: ...    # Send sentinel
 ```
 
-### 3.4 Parent-Child Relationships
+### 3.3 Adaptive Write Batching
 
-| Decision | Choice |
-|----------|--------|
-| Small-to-big strategy | **Deferred** — design the data model to support it later |
-| Chunk `parent_id` field | Include in schema now, nullable |
+- Documents with < `write_batch_threshold` chunks (default 100): buffer all, single batch write
+- Documents with >= `write_batch_threshold` chunks: flush every `write_batch_size` (default 50) chunks
+- Each batch write is atomic via StoreCoordinator
+
+### 3.4 Concurrency Model
+
+| Stage | Concurrency |
+|-------|-------------|
+| Source discovery | Single |
+| Document loading | Concurrent (semaphore, default 10) |
+| Chunking | Sequential per document |
+| Store writes | Sequential per batch |
+| Embedding (background) | Configurable batch concurrency |
+| Enrichment (background) | Configurable batch concurrency |
 
 ---
 
-## 4. Embedding
+## 4. Background Jobs
 
-### 4.1 Provider Strategy
+### 4.1 Embedding Job
 
-| Decision | Choice |
-|----------|--------|
-| Architecture | **Swappable providers behind abstract interface** |
-| API-based | OpenAI, Cohere, Voyage AI |
-| Local | sentence-transformers / HuggingFace |
-| Default provider | OpenAI `text-embedding-3-small` |
-| Dimension | Provider-dependent, stored in config |
-| Batch size | Configurable (default: 100) |
+- Polls PG for chunks where `embedding_status = pending`
+- Batches chunks, calls configured embedder
+- Writes vectors to Vector Store
+- Updates PG `embedding_status` and `embedding_model`
+- On failure: marks `embedding_status = failed` for retry
+- Triggered after ingest, or manually via `opiko ingest embed`
 
-### 4.2 Embedder Interface
+### 4.2 Enrichment Job
+
+- Polls PG for chunks where `enrichment_status = pending`
+- Runs configured enrichers (summary, entities, keywords)
+- Writes results to Mongo `chunk_enrichments`
+- Updates PG `enrichment_status`
+- Selective re-enrichment: only processes chunks missing specific enrichment types
+- Triggered after ingest, or manually via `opiko ingest enrich`
+
+### 4.3 Model Switch: Re-embedding
+
+When embedding model changes:
+1. Delete all vectors from old collection in Vector Store
+2. Reset all chunks in PG to `embedding_status = pending`
+3. Create new collection named after new model
+4. Run embedding job — processes all chunks fresh
+
+---
+
+## 5. Repositories (Data Access Layer)
+
+### 5.1 Repository Pattern
+
+Rich repositories with query builders, pagination, and filtering.
 
 ```python
-from abc import ABC, abstractmethod
-import numpy as np
+class PgDocumentRepo:
+    async def create(self, doc: Document) -> Document: ...
+    async def get_by_id(self, id: UUID) -> Document | None: ...
+    async def get_by_hash(self, content_hash: str) -> Document | None: ...
+    async def list(self, status: Status | None, limit: int, offset: int) -> list[Document]: ...
+    async def update_status(self, id: UUID, status: Status) -> None: ...
+    async def delete(self, id: UUID) -> None: ...  # hard delete
+    async def count(self, status: Status | None = None) -> int: ...
 
-class BaseEmbedder(ABC):
-    @abstractmethod
-    async def embed(self, texts: list[str]) -> np.ndarray:
-        """Embed a batch of texts. Returns array of shape (n, dim)."""
-        ...
-    
-    @property
-    @abstractmethod
-    def dimension(self) -> int:
-        """Return the embedding dimension."""
-        ...
-    
-    @property
-    @abstractmethod
-    def model_name(self) -> str:
-        """Return the model identifier."""
-        ...
+class PgChunkRepo:
+    async def bulk_insert(self, chunks: list[Chunk], session) -> None: ...
+    async def get_by_document(self, document_id: UUID) -> list[Chunk]: ...
+    async def get_pending_embedding(self, limit: int) -> list[Chunk]: ...
+    async def get_pending_enrichment(self, limit: int) -> list[Chunk]: ...
+    async def get_missing_enrichment(self, enrichment_type: str, limit: int) -> list[Chunk]: ...
+    async def update_embedding_status(self, ids: list[UUID], status, model: str) -> None: ...
+    async def update_enrichment_status(self, ids: list[UUID], status) -> None: ...
+    async def delete_by_document(self, document_id: UUID) -> int: ...
+
+class PgJobRepo:
+    async def create(self, job: IngestJob) -> IngestJob: ...
+    async def update(self, job: IngestJob) -> None: ...
+    async def get_by_id(self, id: UUID) -> IngestJob | None: ...
+    async def list(self, limit: int, offset: int) -> list[IngestJob]: ...
+    async def get_failed_doc_ids(self, job_id: UUID) -> list[UUID]: ...
+
+class MongoMetadataRepo:
+    async def upsert(self, metadata: dict) -> None: ...
+    async def get_by_document(self, document_id: UUID) -> dict | None: ...
+    async def delete_by_document(self, document_id: UUID) -> None: ...
+    async def search_by_tags(self, tags: list[str]) -> list[dict]: ...
+
+class MongoEnrichmentRepo:
+    async def upsert(self, enrichment: dict) -> None: ...
+    async def bulk_upsert(self, enrichments: list[dict]) -> None: ...
+    async def get_by_chunk(self, chunk_id: UUID) -> dict | None: ...
+    async def get_by_document(self, document_id: UUID) -> list[dict]: ...
+    async def delete_by_document(self, document_id: UUID) -> None: ...
+
+class VectorChunkRepo:
+    async def upsert(self, chunks: list[EmbeddedChunk]) -> None: ...
+    async def delete_by_ids(self, ids: list[UUID]) -> None: ...
+    async def delete_collection(self, name: str) -> None: ...
+    async def create_collection(self, name: str, dimension: int) -> None: ...
+    async def collection_exists(self, name: str) -> bool: ...
+    async def search(self, vector: list[float], top_k: int, filters: dict | None) -> list[dict]: ...
 ```
 
 ---
 
-## 5. Vector Store
+## 6. Document Lifecycle
 
-### 5.1 Store Strategy
+### 6.1 New Document
 
-| Decision | Choice |
-|----------|--------|
-| Architecture | **Swappable stores behind abstract interface** |
-| Default store | **Qdrant** (self-hosted via Docker) |
-| Additional adapters | ChromaDB, Weaviate (implement interface) |
-| Hosting | **Self-hosted (Docker)** |
-| Hybrid search | **Interface supports it**, not required at launch |
-| Multi-tenancy | Collection-per-namespace approach |
+1. Loader extracts content → `Document` with `content_hash`
+2. Check PG: does `content_hash` exist? → skip if yes
+3. Write Document to PG (status: `loading` → `chunking`)
+4. Write metadata to Mongo `document_metadata`
+5. Chunk document → write Chunks to PG (status: `chunking` → `storing`)
+6. Background: embed chunks → write to Vector Store
+7. Background: enrich chunks → write to Mongo `chunk_enrichments`
+8. Status: `completed`
 
-### 5.2 Vector Store Interface
+### 6.2 Updated Document (content_hash changed)
 
-```python
-from abc import ABC, abstractmethod
-from modular_rag.shared.models import Chunk, SearchResult
+1. Detect via content_hash mismatch in PG
+2. Hard delete all old chunks from PG (CASCADE), Mongo enrichments, Vector Store
+3. Re-process as new document
 
-class BaseVectorStore(ABC):
-    @abstractmethod
-    async def upsert(self, chunks: list[Chunk]) -> None:
-        """Insert or update chunks with their embeddings."""
-        ...
-    
-    @abstractmethod
-    async def delete(self, ids: list[str]) -> None:
-        """Delete chunks by ID."""
-        ...
-    
-    @abstractmethod
-    async def search(
-        self, 
-        query_vector: list[float], 
-        top_k: int = 10,
-        filters: dict | None = None
-    ) -> list[SearchResult]:
-        """Search for similar chunks."""
-        ...
-    
-    @abstractmethod
-    async def create_collection(self, name: str, dimension: int) -> None:
-        """Create a new collection/index."""
-        ...
+### 6.3 Deleted Document
+
+1. Hard delete from all 3 stores:
+   - PG: delete document + chunks (CASCADE)
+   - Mongo: delete document_metadata + chunk_enrichments
+   - Vector Store: delete all vectors for that document's chunks
+
+---
+
+## 7. CLI Commands
+
+```
+opiko ingest run --source ./data/ [--profile legal_docs]     # Run ingest pipeline
+opiko ingest run --source s3://bucket/prefix/ --profile web   # S3 source
+opiko ingest status                                           # List recent jobs
+opiko ingest status <job_id>                                  # Job detail with per-doc status
+opiko ingest retry <job_id>                                   # Re-run failed docs from a job
+opiko ingest reset [--confirm]                                # Clear all data from all stores
+opiko ingest embed                                            # Run pending embedding jobs
+opiko ingest enrich                                           # Run pending enrichment jobs
+opiko ingest enrich --type summary --force                    # Re-enrich specific type
+opiko ingest watch --source ./data/ [--profile default]       # File watcher mode
+opiko ingest validate                                         # Check all store connections
+opiko health                                                  # Health check (PG + Mongo + Vector)
 ```
 
 ---
 
-## 6. Metadata & Enrichment
+## 8. Observability
 
-### 6.1 Base Metadata (per chunk)
+### 8.1 Logging: loguru
 
-Extracted automatically during indexing:
+- Structured JSON for production, colored for dev
+- Per-module log levels
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `chunk_id` | `str` | UUID, unique identifier |
-| `document_id` | `str` | UUID of parent document |
-| `source` | `str` | File path, URL, or S3 key |
-| `page_number` | `int \| None` | Page number (PDFs, DOCX) |
-| `section_title` | `str \| None` | Nearest heading/section |
-| `created_at` | `datetime` | Document creation timestamp |
-| `modified_at` | `datetime` | Last modified timestamp |
-| `indexed_at` | `datetime` | When this chunk was indexed |
-| `content_hash` | `str` | SHA-256 of chunk content |
-| `chunk_index` | `int` | Position within document |
-| `total_chunks` | `int` | Total chunks in document |
-| `parent_id` | `str \| None` | Reserved for future parent-child |
+### 8.2 Tracing: OpenTelemetry
 
-### 6.2 Enrichment Metadata (recommended additions)
+Spans for each pipeline step:
 
-| Field | Type | Description | Rationale |
-|-------|------|-------------|-----------|
-| `summary` | `str` | Auto-generated 1-2 sentence summary | Improves retrieval by providing dense semantic signal; useful for multi-hop queries where the chunk text alone may not match the query phrasing |
-| `entities` | `list[str]` | Extracted named entities (people, orgs, concepts) | Enables entity-based filtering and boosts keyword matching in hybrid search |
-| `keywords` | `list[str]` | Top-k extracted keywords/key phrases | Supports BM25/keyword leg of hybrid search; helps when user queries use synonyms |
+```
+ingest.pipeline
+├── ingest.discover_sources
+├── ingest.load_document (per doc)
+├── ingest.chunk_document (per doc)
+├── ingest.store_coordinator.write (per batch)
+├── ingest.embed_job (background)
+│   ├── ingest.embed_batch
+│   └── ingest.vector_store.upsert
+└── ingest.enrich_job (background)
+    ├── ingest.enrich.summarize
+    ├── ingest.enrich.extract_entities
+    └── ingest.mongo.upsert
+```
 
-### 6.3 Enrichment Strategy
+### 8.3 Health Check
 
-- **Summary generation**: Use LLM (configurable — OpenAI, Anthropic, local) to generate per-chunk summaries during indexing
-- **Entity extraction**: Use spaCy NER or LLM-based extraction
-- **Keyword extraction**: Use KeyBERT or TF-IDF based extraction
-- Enrichment is **optional and configurable** — can be toggled on/off per pipeline run
+`opiko health` and HTTP endpoint check:
+- PostgreSQL connection
+- MongoDB connection
+- Vector Store connection
+- Disk space (if local sources)
 
 ---
 
-## 7. Pipeline Orchestration
-
-### 7.1 Pipeline Flow
-
-```
-Source Discovery
-    → Document Loading (async, per-loader)
-        → Content Extraction (text, metadata)
-            → Chunking (semantic, configurable)
-                → Enrichment (summary, entities, keywords — optional)
-                    → Embedding (batched, async)
-                        → Vector Store Upsert (batched)
-                            → State Tracking (mark as indexed)
-```
-
-### 7.2 Execution Model
-
-| Decision | Choice |
-|----------|--------|
-| Concurrency | **asyncio-based** |
-| Max concurrent tasks | Configurable (default: 10) |
-| Batch embedding | Yes — collect chunks, embed in batches |
-| Progress tracking | loguru + optional progress callback |
-
-### 7.3 Incremental Indexing
-
-| Feature | Implementation |
-|---------|---------------|
-| State tracking | SQLite or JSON file tracking `{document_id, content_hash, indexed_at}` |
-| Add detection | New files not in state tracker |
-| Update detection | Content hash mismatch |
-| Delete detection | Files in tracker but not in source |
-| Idempotency | Same content hash = skip re-indexing |
-
-### 7.4 Error Handling
-
-| Decision | Choice |
-|----------|--------|
-| Strategy | **Skip failed documents + log error** |
-| Failed doc logging | loguru ERROR with document path, error type, traceback |
-| Retry | No automatic retry (user can re-run) |
-| Partial failure | Pipeline continues; summary report at end |
-
----
-
-## 8. Key Dependencies
-
-### Core
+## 9. Key Dependencies
 
 | Package | Purpose |
 |---------|---------|
-| `pydantic` + `pydantic-settings` | Config, data models |
+| `sqlalchemy[asyncio]` + `asyncpg` | PostgreSQL async ORM |
+| `alembic` | PG schema migrations |
+| `motor` | MongoDB async driver |
+| `qdrant-client` | Vector store |
+| `chromadb` | Alternative vector store |
+| `pydantic` + `pydantic-settings` | Config, models |
 | `loguru` | Logging |
 | `click` | CLI |
-| `httpx` | Async HTTP client |
-| `numpy` | Embedding arrays |
-
-### Document Loading
-
-| Package | Purpose |
-|---------|---------|
+| `opentelemetry-*` | Tracing |
+| `httpx` | Async HTTP |
 | `pymupdf` | PDF extraction |
 | `python-docx` | DOCX extraction |
-| `beautifulsoup4` + `trafilatura` | URL/HTML extraction |
+| `trafilatura` + `beautifulsoup4` | URL extraction |
 | `boto3` | S3 access |
-| `google-cloud-storage` | GCS access |
-
-### Chunking & Embedding
-
-| Package | Purpose |
-|---------|---------|
-| `tiktoken` | Token counting (OpenAI compatible) |
-| `sentence-transformers` | Local embeddings + semantic chunking |
-| `openai` | OpenAI embeddings API |
-| `cohere` | Cohere embeddings API |
-
-### Enrichment
-
-| Package | Purpose |
-|---------|---------|
-| `spacy` | NER / entity extraction |
+| `tiktoken` | Token counting |
+| `sentence-transformers` | Local embeddings |
+| `openai` | OpenAI API |
+| `cohere` | Cohere API |
+| `spacy` | NER |
 | `keybert` | Keyword extraction |
-
-### Vector Store
-
-| Package | Purpose |
-|---------|---------|
-| `qdrant-client` | Qdrant adapter |
-| `chromadb` | ChromaDB adapter |
-| `weaviate-client` | Weaviate adapter |
-
-### Dev / Testing
-
-| Package | Purpose |
-|---------|---------|
+| `pyyaml` | Profile config |
+| `numpy` | Embeddings |
 | `pytest` + `pytest-asyncio` | Testing |
-| `ruff` | Linting + formatting |
+| `ruff` | Linting |
 | `mypy` | Type checking |
 
 ---
 
-## 9. Acceptance Criteria
+## 10. Acceptance Criteria
 
-The Indexing module is complete when:
-
-- [ ] Project scaffolding works: `uv sync`, `docker compose up`, CLI responds
-- [ ] PDF, DOCX, and Markdown documents load successfully from local, S3/GCS, and URLs
-- [ ] Semantic chunking produces configurable-size chunks with proper boundaries
-- [ ] At least 2 embedding providers work (OpenAI + one other)
-- [ ] At least 2 vector stores work (Qdrant + one other)
-- [ ] Incremental indexing correctly detects adds, updates, and deletes
-- [ ] Metadata (source, page, section, timestamps) is stored with each chunk
-- [ ] Enrichment (summary, entities, keywords) works when enabled
-- [ ] Async pipeline processes 1000+ documents without crashes
-- [ ] Failed documents are skipped and logged, pipeline continues
-- [ ] `pytest` passes with 80%+ coverage on indexing module
-- [ ] `ruff` and `mypy` pass with no errors
-- [ ] Docker Compose starts app + Qdrant with one command
-- [ ] CLI commands work: `index run`, `index status`, `index reset`
+- [ ] Docker Compose starts all 4 services (app + PG + Mongo + Qdrant)
+- [ ] Alembic migrations create all PG tables
+- [ ] `opiko --help` and all subcommands respond
+- [ ] PDF, DOCX, Markdown load from local, S3, and URLs
+- [ ] Semantic chunking produces configurable chunks
+- [ ] Chunks written to PG with correct status lifecycle
+- [ ] Metadata written to Mongo `document_metadata`
+- [ ] Background embedding job processes pending chunks → Vector Store
+- [ ] Background enrichment job processes pending chunks → Mongo
+- [ ] Incremental: unchanged docs skipped, updated docs re-chunked
+- [ ] Deleted docs removed from all 3 stores
+- [ ] Job tracking: `opiko ingest status` shows jobs, `retry` re-runs failed
+- [ ] Source profiles override global config
+- [ ] OpenTelemetry traces visible for each pipeline step
+- [ ] `opiko ingest validate` checks all connections
+- [ ] `opiko health` returns status of all stores
+- [ ] Cross-store consistency: PG rollback cleans up Mongo
+- [ ] `ruff`, `mypy`, `pytest` all pass, 80%+ coverage
 
 ---
 
-## 10. Out of Scope (for this module)
+## 11. Out of Scope
 
-- Query processing (Module 2-3)
-- Search/retrieval logic (Module 4)
-- Reranking (Module 5)
-- LLM generation (Module 6)
-- Quality evaluation (Module 7)
-- Web UI / API endpoints (separate concern)
-- Authentication / multi-user (separate concern)
-- Parent-child chunk retrieval (deferred, schema ready)
+- Query processing (route, pre_retrieve)
+- Search/retrieval (retrieve)
+- Reranking (refine)
+- LLM generation (generate)
+- Evaluation (evaluate)
+- Web UI / API endpoints
+- Multi-tenancy (deferred)
+- Parent-child chunk retrieval (schema ready, deferred)

@@ -1,19 +1,49 @@
 services:
-  opiko-app:
-    build: .
-    env_file: .env
-    depends_on:
-      - qdrant
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: opiko
+      POSTGRES_PASSWORD: opiko
+      POSTGRES_DB: opiko
+    ports:
+      - "5432:5432"
     volumes:
-      - ./data:/app/data
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opiko"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: opiko
+      MONGO_INITDB_ROOT_PASSWORD: opiko
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "opiko", "-p", "opiko", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant
     ports:
       - "6333:6333"
       - "6334:6334"
     volumes:
-      - qdrant_data:/qdrant/storage
+      - qdrantdata:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/6333'"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
-  qdrant_data:
+  pgdata:
+  mongodata:
+  qdrantdata:

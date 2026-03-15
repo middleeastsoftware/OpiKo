@@ -2,20 +2,16 @@
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-
-# Distribution / packaging
+*.egg-info/
 dist/
 build/
-*.egg-info/
 *.egg
 
 # Virtual environments
 .venv/
 venv/
-ENV/
 
-# Environment variables
+# Environment
 .env
 
 # IDE
@@ -23,17 +19,24 @@ ENV/
 .vscode/
 *.swp
 *.swo
-*~
-
-# mypy
-.mypy_cache/
-
-# pytest
-.pytest_cache/
-
-# ruff
-.ruff_cache/
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+
+# mypy
+.mypy_cache/
+
+# ruff
+.ruff_cache/
+
+# Data
+data/*
+!data/sample_docs/
+!data/sample_docs/.gitkeep
+CLAUDE.md

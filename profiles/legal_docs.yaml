@@ -1,0 +1,10 @@
+name: legal_docs
+description: Fine-grained chunking for legal documents
+chunking:
+  strategy: recursive
+  chunk_size: 256
+  chunk_overlap: 100
+enrichment:
+  summary_enabled: true
+  entities_enabled: true
+  keywords_enabled: true

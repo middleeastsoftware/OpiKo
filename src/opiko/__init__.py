@@ -1,3 +1,3 @@
-"""OpiKo — Modular RAG system."""
+"""OpiKo — Modular RAG System."""
 
 __version__ = "0.1.0"

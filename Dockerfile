@@ -5,8 +5,12 @@ WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY . .
 RUN uv sync --frozen --no-dev
 
-COPY src/ src/
+RUN useradd --create-home --uid 1000 opiko
+USER opiko
 
-CMD ["uv", "run", "opiko", "--help"]
+ENTRYPOINT ["uv", "run", "opiko"]

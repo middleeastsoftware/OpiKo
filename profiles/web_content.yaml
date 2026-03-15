@@ -1,0 +1,10 @@
+name: web_content
+description: Larger chunks optimized for web-scraped content
+chunking:
+  strategy: semantic
+  chunk_size: 1024
+  chunk_overlap: 50
+enrichment:
+  summary_enabled: true
+  entities_enabled: false
+  keywords_enabled: true
