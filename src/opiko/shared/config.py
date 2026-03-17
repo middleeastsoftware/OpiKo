@@ -22,6 +22,8 @@ class OpiKoSettings(BaseSettings):
     pg_database: str = "opiko"
     pg_pool_size: int = 10
     pg_max_overflow: int = 10
+    pg_pool_timeout: int = 30
+    pg_connect_timeout: int = 10
 
     @property
     def pg_dsn(self) -> str:
@@ -46,14 +48,16 @@ class OpiKoSettings(BaseSettings):
     def mongo_dsn(self) -> str:
         user = quote_plus(self.mongo_user)
         password = quote_plus(self.mongo_password)
-        params = "&".join([
-            f"authSource={self.mongo_auth_source}",
-            "retryWrites=true",
-            "connectTimeoutMS=10000",
-            "serverSelectionTimeoutMS=30000",
-            f"maxPoolSize={self.mongo_max_pool_size}",
-            f"minPoolSize={self.mongo_min_pool_size}",
-        ])
+        params = "&".join(
+            [
+                f"authSource={self.mongo_auth_source}",
+                "retryWrites=true",
+                "connectTimeoutMS=10000",
+                "serverSelectionTimeoutMS=30000",
+                f"maxPoolSize={self.mongo_max_pool_size}",
+                f"minPoolSize={self.mongo_min_pool_size}",
+            ]
+        )
         return (
             f"mongodb://{user}:{password}"
             f"@{self.mongo_host}:{self.mongo_port}"
@@ -89,6 +93,42 @@ class OpiKoSettings(BaseSettings):
     write_batch_threshold: int = 100  # chunks >= this triggers micro-batching
     write_batch_size: int = 50  # micro-batch size
 
+    # Enrichment
+    enrichment_summary_provider: str = "openai"
+    enrichment_summary_model: str = "gpt-4o-mini"
+    enrichment_entities_provider: str = "keybert"
+    enrichment_keywords_provider: str = "keybert"
+    enrichment_batch_size: int = 20
+    anthropic_api_key: str | None = None
+
+    # File Watcher
+    watch_debounce_seconds: float = 1.0
+    watch_poll_delay_ms: int = 300
+    watch_shutdown_timeout: int = 30
+
+    # Retrieve
+    retrieve_top_k: int = 5
+    retrieve_score_threshold: float = 0.3
+    retrieve_collection: str | None = None
+    retrieve_embedding_provider: str | None = None
+    retrieve_embedding_model: str | None = None
+
+    # Refine
+    refine_filter_enabled: bool = True
+    refine_dedup_semantic_threshold: float = 0.95
+    refine_min_chunk_length: int = 20
+    refine_rerank_enabled: bool = True
+    refine_rerank_provider: str = "cohere"
+    refine_rerank_model: str | None = None
+    refine_top_n: int = 3
+    refine_rerank_threshold: float | None = None
+    refine_compress_enabled: bool = False
+    refine_compress_provider: str = "openai"
+    refine_compress_model: str | None = None
+
+    # Collections
+    default_collection: str = "default"
+
     # Logging
     log_level: str = "INFO"
     log_format: str = "json"
@@ -97,6 +137,16 @@ class OpiKoSettings(BaseSettings):
     otel_enabled: bool = False
     otel_endpoint: str = "http://localhost:4317"
     otel_service_name: str = "opiko"
+
+    # API
+    api_request_timeout: float = 30.0
+    health_check_timeout: float = 10.0
+
+
+def qdrant_collection_name(model_name: str) -> str:
+    """Derive a Qdrant collection name from an embedding model name."""
+    safe = model_name.replace("/", "_").replace(" ", "_")
+    return f"opiko_{safe}"
 
 
 def get_settings() -> OpiKoSettings:
