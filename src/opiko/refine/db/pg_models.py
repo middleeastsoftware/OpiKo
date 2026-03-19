@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Float, Index, Integer, String, Text
+from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy import Uuid as SAUuid
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,7 +23,7 @@ class RefineLogModel(Base):
         SAUuid, primary_key=True, default=uuid.uuid4
     )
     search_log_id: Mapped[uuid.UUID | None] = mapped_column(
-        SAUuid, nullable=True
+        SAUuid, ForeignKey("search_logs.id", ondelete="SET NULL"), nullable=True
     )
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
     input_chunk_ids: Mapped[list[uuid.UUID] | None] = mapped_column(

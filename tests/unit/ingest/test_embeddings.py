@@ -116,26 +116,30 @@ class TestGetEmbedder:
             openai_api_key=None,
             pg_password="test",
         )
-        with pytest.raises(EmbedderError, match="OpenAI API key"):
+        with pytest.raises(EmbedderError, match="openai API key required"):
             await get_embedder(settings)
 
     @pytest.mark.asyncio
     async def test_openai_from_credential_repo(self) -> None:
+        from opiko.shared.credentials import CredentialResolver
+
         settings = OpiKoSettings(
             embedding_provider="openai",
             openai_api_key=None,
             pg_password="test",
         )
         cred_repo = AsyncMock()
-        cred_repo.get_value = AsyncMock(
-            return_value="sk-from-db",
+        cred_repo.get_credential = AsyncMock(
+            return_value=MagicMock(api_key="sk-from-db", base_url=None),
         )
+        resolver = CredentialResolver(settings, credential_repo=cred_repo)
 
         with patch(
             "opiko.ingest.embeddings.openai.AsyncOpenAI",
         ):
             embedder = await get_embedder(
-                settings, cred_repo,
+                settings,
+                resolver=resolver,
             )
 
         from opiko.ingest.embeddings.openai import (
@@ -143,7 +147,7 @@ class TestGetEmbedder:
         )
 
         assert isinstance(embedder, OpenAIEmbedder)
-        cred_repo.get_value.assert_awaited_once_with("openai")
+        cred_repo.get_credential.assert_awaited_once_with("openai", None)
 
     @pytest.mark.asyncio
     async def test_unknown_provider_raises(self) -> None:
@@ -152,6 +156,7 @@ class TestGetEmbedder:
             pg_password="test",
         )
         with pytest.raises(
-            EmbedderError, match="Unknown embedding provider",
+            EmbedderError,
+            match="Unknown embedding provider",
         ):
             await get_embedder(settings)

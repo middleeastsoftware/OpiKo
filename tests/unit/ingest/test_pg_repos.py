@@ -20,6 +20,7 @@ def test_document_to_domain() -> None:
         content_hash="a" * 64,
         status=DocumentStatus.pending,
         total_chunks=5,
+        collection="default",
         profile="default",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),

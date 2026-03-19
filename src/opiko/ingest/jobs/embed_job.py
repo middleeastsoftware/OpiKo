@@ -17,21 +17,16 @@ from opiko.ingest.db.pg_models import EmbeddingStatus
 from opiko.ingest.embeddings.base import BaseEmbedder
 from opiko.ingest.models import Chunk, EmbeddedChunk
 from opiko.ingest.repositories.pg_chunk import PgChunkRepo
+from opiko.ingest.repositories.pg_document import PgDocumentRepo
 from opiko.ingest.repositories.vector_store import (
     BaseVectorStore,
 )
-from opiko.shared.config import OpiKoSettings
+from opiko.shared.config import OpiKoSettings, qdrant_collection_name
 
 tracer = trace.get_tracer(__name__)
 
 # stdlib logger for tenacity's before_sleep_log callback
 _retry_logger = logging.getLogger("opiko.ingest.jobs.embed_job")
-
-
-def _collection_name(model_name: str) -> str:
-    """Derive a Qdrant collection name from a model name."""
-    safe = model_name.replace("/", "_").replace(" ", "_")
-    return f"opiko_{safe}"
 
 
 class EmbedJob:
@@ -43,15 +38,17 @@ class EmbedJob:
         chunk_repo: PgChunkRepo,
         vector_store: BaseVectorStore,
         settings: OpiKoSettings,
+        doc_repo: PgDocumentRepo | None = None,
     ) -> None:
         self._embedder = embedder
         self._chunk_repo = chunk_repo
         self._vector_store = vector_store
         self._settings = settings
+        self._doc_repo = doc_repo
 
     async def run(self) -> int:
         """Embed all pending chunks. Returns total embedded."""
-        collection = _collection_name(
+        collection = qdrant_collection_name(
             self._embedder.model_name,
         )
         await self._ensure_collection(collection)
@@ -98,12 +95,23 @@ class EmbedJob:
                 texts = [c.content for c in chunks]
                 vectors = await self._embed_with_retry(texts)
 
+                # Resolve per-chunk collection from their parent document
+                doc_collections: dict[object, str] = {}
+                if self._doc_repo:
+                    doc_ids = list({c.document_id for c in chunks})
+                    doc_collections = await self._doc_repo.get_collections_by_ids(
+                        doc_ids,
+                    )
+
                 embedded_chunks = [
                     EmbeddedChunk(
                         **{
                             **c.model_dump(),
                             "embedding": vec,
                             "embedding_model": self._embedder.model_name,
+                            "collection": doc_collections.get(
+                                c.document_id, "default"
+                            ),
                         },
                     )
                     for c, vec in zip(chunks, vectors, strict=True)
@@ -159,7 +167,7 @@ class EmbedJob:
     ) -> None:
         """Delete old collection and reset chunk statuses."""
         if old_model:
-            collection = _collection_name(old_model)
+            collection = qdrant_collection_name(old_model)
             try:
                 await self._vector_store.delete_collection(
                     collection,

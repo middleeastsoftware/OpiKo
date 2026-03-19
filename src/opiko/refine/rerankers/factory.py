@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from opiko.refine.rerankers.base import BaseReranker
 from opiko.shared.config import OpiKoSettings
 
+if TYPE_CHECKING:
+    from opiko.shared.credentials import CredentialResolver
 
-def get_reranker(
-    provider: str, settings: OpiKoSettings, **kwargs: object,
+_SUPPORTED_RERANKER_PROVIDERS = ["cohere", "cross_encoder", "llm"]
+
+
+async def get_reranker(
+    provider: str,
+    settings: OpiKoSettings,
+    resolver: CredentialResolver | None = None,
+    **kwargs: object,
 ) -> BaseReranker:
     """Create a reranker for the given provider.
 
     Args:
         provider: One of 'cohere', 'cross_encoder', 'llm'.
         settings: Application settings (API keys, model names).
+        resolver: Credential resolver (DB → env). Optional.
         **kwargs: Additional provider-specific overrides.
 
     Returns:
@@ -25,13 +36,22 @@ def get_reranker(
     if provider == "cohere":
         from opiko.refine.rerankers.cohere import CohereReranker
 
-        api_key = str(
-            kwargs.get("api_key") or settings.cohere_api_key or ""
-        )
+        api_key: str
+        if resolver is not None:
+            cred_name = settings.rerank_credential_name
+            cred = await resolver.resolve_full_optional(
+                "cohere",
+                name=cred_name,
+            )
+            api_key = (
+                cred.api_key
+                if cred
+                else str(kwargs.get("api_key") or settings.cohere_api_key or "")
+            )
+        else:
+            api_key = str(kwargs.get("api_key") or settings.cohere_api_key or "")
         model = str(
-            kwargs.get("model")
-            or settings.refine_rerank_model
-            or "rerank-v3.5"
+            kwargs.get("model") or settings.refine_rerank_model or "rerank-v3.5"
         )
         return CohereReranker(api_key=api_key, model=model)
 
@@ -49,25 +69,45 @@ def get_reranker(
         from opiko.refine.rerankers.llm import LLMReranker
 
         llm_provider = str(
-            kwargs.get("llm_provider")
-            or settings.enrichment_summary_provider
+            kwargs.get("llm_provider") or settings.enrichment_summary_provider
         )
-        api_key = str(
-            kwargs.get("api_key")
-            or settings.openai_api_key
-            or settings.anthropic_api_key
-            or ""
-        )
-        raw_model = (
-            kwargs.get("model") or settings.refine_rerank_model
-        )
+        api_base: str | None = None
+
+        if resolver is not None:
+            cred_name = settings.rerank_credential_name
+            cred = await resolver.resolve_full_optional(
+                llm_provider,
+                name=cred_name,
+            )
+            if cred:
+                api_key = cred.api_key
+                api_base = cred.base_url
+            else:
+                api_key = str(
+                    kwargs.get("api_key")
+                    or settings.openai_api_key
+                    or settings.anthropic_api_key
+                    or ""
+                )
+        else:
+            api_key = str(
+                kwargs.get("api_key")
+                or settings.openai_api_key
+                or settings.anthropic_api_key
+                or ""
+            )
+
+        raw_model = kwargs.get("model") or settings.refine_rerank_model
         llm_model = str(raw_model) if raw_model else None
         return LLMReranker(
             provider=llm_provider,
             api_key=api_key,
             model=llm_model,
+            api_base=api_base,
         )
 
-    supported = ["cohere", "cross_encoder", "llm"]
-    msg = f"Unsupported reranker provider: {provider!r}. Supported: {supported}"
+    msg = (
+        f"Unsupported reranker provider: {provider!r}. "
+        f"Supported: {_SUPPORTED_RERANKER_PROVIDERS}"
+    )
     raise ValueError(msg)

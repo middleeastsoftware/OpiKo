@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from opiko.ingest.db.pg_models import ChunkModel, EmbeddingStatus, EnrichmentStatus
+from opiko.ingest.db.pg_models import (
+    ChunkModel,
+    DocumentModel,
+    EmbeddingStatus,
+    EnrichmentStatus,
+)
 from opiko.ingest.models import Chunk
 from opiko.ingest.repositories.pg_base import PgRepoBase
 
@@ -71,20 +77,31 @@ class PgChunkRepo(PgRepoBase):
             return [self._to_domain(r) for r in results]
 
     async def get_pending_embedding(
-        self, *, limit: int = 100, session: AsyncSession | None = None
+        self,
+        *,
+        collection: str | None = None,
+        limit: int = 100,
+        session: AsyncSession | None = None,
     ) -> list[Chunk]:
         async with self._session_scope(session) as s:
             stmt = (
                 select(ChunkModel)
                 .where(ChunkModel.embedding_status == EmbeddingStatus.pending)
-                .order_by(ChunkModel.created_at)
-                .limit(limit)
             )
+            if collection is not None:
+                stmt = stmt.join(
+                    DocumentModel, ChunkModel.document_id == DocumentModel.id
+                ).where(DocumentModel.collection == collection)
+            stmt = stmt.order_by(ChunkModel.created_at).limit(limit)
             results = await s.scalars(stmt)
             return [self._to_domain(r) for r in results]
 
     async def get_pending_enrichment(
-        self, *, limit: int = 100, session: AsyncSession | None = None
+        self,
+        *,
+        collection: str | None = None,
+        limit: int = 100,
+        session: AsyncSession | None = None,
     ) -> list[Chunk]:
         async with self._session_scope(session) as s:
             stmt = (
@@ -94,9 +111,12 @@ class PgChunkRepo(PgRepoBase):
                         [EnrichmentStatus.pending, EnrichmentStatus.failed]
                     )
                 )
-                .order_by(ChunkModel.created_at)
-                .limit(limit)
             )
+            if collection is not None:
+                stmt = stmt.join(
+                    DocumentModel, ChunkModel.document_id == DocumentModel.id
+                ).where(DocumentModel.collection == collection)
+            stmt = stmt.order_by(ChunkModel.created_at).limit(limit)
             results = await s.scalars(stmt)
             return [self._to_domain(r) for r in results]
 
@@ -150,6 +170,48 @@ class PgChunkRepo(PgRepoBase):
             )
             result = await s.execute(stmt)
             return int(result.rowcount)  # type: ignore[attr-defined]
+
+    async def reset_all_enrichment_status(
+        self,
+        *,
+        session: AsyncSession | None = None,
+    ) -> int:
+        """Reset all chunks to pending enrichment status."""
+        async with self._session_scope(session) as s:
+            stmt = (
+                update(ChunkModel)
+                .values(enrichment_status=EnrichmentStatus.pending)
+            )
+            result = await s.execute(stmt)
+            return int(result.rowcount)  # type: ignore[attr-defined]
+
+    async def get_by_ids_with_documents(
+        self,
+        chunk_ids: list[uuid.UUID],
+        *,
+        session: AsyncSession | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch chunks joined with their parent document info."""
+        if not chunk_ids:
+            return []
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(
+                    ChunkModel.id,
+                    ChunkModel.document_id,
+                    ChunkModel.content,
+                    ChunkModel.chunk_index,
+                    ChunkModel.section_title,
+                    ChunkModel.page_number,
+                    ChunkModel.content_hash,
+                    DocumentModel.source,
+                    DocumentModel.file_type,
+                )
+                .join(DocumentModel, ChunkModel.document_id == DocumentModel.id)
+                .where(ChunkModel.id.in_(chunk_ids))
+            )
+            rows = await s.execute(stmt)
+            return [dict(row._mapping) for row in rows]
 
     async def delete_by_document(
         self,

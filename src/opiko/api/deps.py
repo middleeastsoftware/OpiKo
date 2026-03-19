@@ -1,0 +1,203 @@
+"""FastAPI dependency injection functions."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated, cast
+
+from fastapi import Depends, Request
+
+from opiko.ingest.db.connections import ConnectionManager
+from opiko.shared.config import OpiKoSettings
+from opiko.shared.credentials import CredentialResolver
+
+if TYPE_CHECKING:
+    from opiko.evaluate.engine import EvalEngine
+    from opiko.ingest.jobs.embed_job import EmbedJob
+    from opiko.ingest.jobs.enrich_job import EnrichJob
+    from opiko.ingest.pipeline import IngestPipeline
+    from opiko.ingest.upload import UploadHandler
+    from opiko.retrieve.engine import SearchEngine
+
+
+def get_connections(request: Request) -> ConnectionManager:
+    """Get the shared ConnectionManager from app state."""
+    return cast(ConnectionManager, request.app.state.connections)
+
+
+def get_settings(request: Request) -> OpiKoSettings:
+    """Get the shared settings from app state."""
+    return cast(OpiKoSettings, request.app.state.settings)
+
+
+ConnDep = Annotated[ConnectionManager, Depends(get_connections)]
+SettingsDep = Annotated[OpiKoSettings, Depends(get_settings)]
+
+
+def get_credential_resolver(
+    conn: ConnDep,
+    settings: SettingsDep,
+) -> CredentialResolver:
+    """Build a CredentialResolver with optional DB backend."""
+    from opiko.ingest.repositories.pg_credential import PgCredentialRepo
+
+    credential_repo = None
+    if settings.credential_encryption_key:
+        credential_repo = PgCredentialRepo(
+            conn.pg_session_factory,
+            settings.credential_encryption_key,
+        )
+    return CredentialResolver(settings, credential_repo)
+
+
+ResolverDep = Annotated[CredentialResolver, Depends(get_credential_resolver)]
+
+
+async def get_search_engine(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> SearchEngine:
+    """Build a SearchEngine wired to shared connections."""
+    from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
+    from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
+    from opiko.ingest.repositories.pg_chunk import PgChunkRepo
+    from opiko.ingest.repositories.pg_document import PgDocumentRepo
+    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+    from opiko.retrieve.embeddings import get_query_embedder
+    from opiko.retrieve.engine import SearchEngine as _SearchEngine
+    from opiko.retrieve.filters import FilterBuilder
+    from opiko.retrieve.hydrator import ResultHydrator
+    from opiko.retrieve.logger import SearchLogger
+    from opiko.retrieve.repository import PgSearchLogRepo
+
+    doc_repo = PgDocumentRepo(conn.pg_session_factory)
+    chunk_repo = PgChunkRepo(conn.pg_session_factory)
+    metadata_repo = MongoMetadataRepo(conn.mongo_db)
+    enrichment_repo = MongoEnrichmentRepo(conn.mongo_db)
+    vector_store = QdrantVectorStore(conn.qdrant_client)
+    log_repo = PgSearchLogRepo(conn.pg_session_factory)
+
+    embedder = await get_query_embedder(settings, resolver=resolver)
+    filter_builder = FilterBuilder(doc_repo, metadata_repo)
+    hydrator = ResultHydrator(chunk_repo, enrichment_repo)
+    search_logger = SearchLogger(log_repo)
+
+    return _SearchEngine(
+        embedder=embedder,
+        vector_store=vector_store,
+        filter_builder=filter_builder,
+        hydrator=hydrator,
+        search_logger=search_logger,
+        settings=settings,
+    )
+
+
+async def get_ingest_pipeline(
+    conn: ConnDep,
+    settings: SettingsDep,
+) -> IngestPipeline:
+    """Build an IngestPipeline wired to shared connections."""
+    from opiko.ingest.factories import build_ingest_pipeline
+
+    return await build_ingest_pipeline(conn, settings)
+
+
+async def get_upload_handler(
+    conn: ConnDep,
+    settings: SettingsDep,
+) -> UploadHandler:
+    """Build an UploadHandler wired to shared connections."""
+    from opiko.ingest.factories import build_ingest_pipeline
+    from opiko.ingest.loaders.registry import create_default_registry
+    from opiko.ingest.upload import UploadHandler as _UploadHandler
+
+    pipeline = await build_ingest_pipeline(conn, settings)
+    registry = create_default_registry()
+    return _UploadHandler(pipeline, registry, settings)
+
+
+async def get_embed_job(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> EmbedJob:
+    """Build an EmbedJob wired to shared connections."""
+    from opiko.ingest.embeddings.factory import get_embedder
+    from opiko.ingest.jobs.embed_job import EmbedJob as _EmbedJob
+    from opiko.ingest.repositories.pg_chunk import PgChunkRepo
+    from opiko.ingest.repositories.pg_document import PgDocumentRepo
+    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+
+    chunk_repo = PgChunkRepo(conn.pg_session_factory)
+    doc_repo = PgDocumentRepo(conn.pg_session_factory)
+    vector_store = QdrantVectorStore(conn.qdrant_client)
+    embedder = await get_embedder(settings, resolver=resolver)
+
+    return _EmbedJob(
+        embedder=embedder,
+        chunk_repo=chunk_repo,
+        vector_store=vector_store,
+        settings=settings,
+        doc_repo=doc_repo,
+    )
+
+
+async def get_enrich_job(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> EnrichJob:
+    """Build an EnrichJob wired to shared connections."""
+    from opiko.ingest.enrichment.scheduler import get_enrichers
+    from opiko.ingest.jobs.enrich_job import EnrichJob as _EnrichJob
+    from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
+    from opiko.ingest.repositories.pg_chunk import PgChunkRepo
+
+    chunk_repo = PgChunkRepo(conn.pg_session_factory)
+    enrichment_repo = MongoEnrichmentRepo(conn.mongo_db)
+    enrichers = await get_enrichers(settings, resolver=resolver)
+
+    return _EnrichJob(
+        enrichers=enrichers,
+        chunk_repo=chunk_repo,
+        enrichment_repo=enrichment_repo,
+        settings=settings,
+    )
+
+
+async def get_eval_engine(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> EvalEngine:
+    """Build an EvalEngine wired to shared connections."""
+    from opiko.evaluate.engine import EvalEngine as _EvalEngine
+    from opiko.evaluate.feedback import FeedbackAnalyzer
+    from opiko.evaluate.judge import JudgeLLM
+    from opiko.evaluate.logger import EvalLogger
+    from opiko.evaluate.metrics.citation import CitationAccuracyMetric
+    from opiko.evaluate.metrics.ragas_adapter import RagasAdapter
+    from opiko.evaluate.repository import PgEvalLogRepo
+    from opiko.generate.llm.factory import get_llm_client
+
+    client = await get_llm_client(
+        model=settings.evaluate_judge_model,
+        settings=settings,
+        temperature=0.0,
+        max_tokens=1024,
+        resolver=resolver,
+    )
+    judge = JudgeLLM(client)
+    ragas = RagasAdapter(judge)
+    citation = CitationAccuracyMetric(judge)
+    feedback = FeedbackAnalyzer(settings)
+    repo = PgEvalLogRepo(conn.pg_session_factory)
+    eval_logger = EvalLogger(repo)
+
+    return _EvalEngine(
+        ragas=ragas,
+        citation_metric=citation,
+        feedback_analyzer=feedback,
+        logger=eval_logger,
+        settings=settings,
+    )

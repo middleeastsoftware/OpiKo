@@ -80,6 +80,12 @@ class OpiKoSettings(BaseSettings):
     # Credentials
     credential_encryption_key: str | None = None
 
+    # Credential name overrides (use specific named credentials per role)
+    embedding_credential_name: str | None = None
+    enrichment_credential_name: str | None = None
+    llm_credential_name: str | None = None
+    rerank_credential_name: str | None = None
+
     # Chunking
     chunking_strategy: str = "recursive"
     chunk_size: int = 512
@@ -100,6 +106,17 @@ class OpiKoSettings(BaseSettings):
     enrichment_keywords_provider: str = "keybert"
     enrichment_batch_size: int = 20
     anthropic_api_key: str | None = None
+
+    # Azure OpenAI
+    azure_openai_api_key: str | None = None
+    azure_openai_api_base: str | None = None
+
+    # Ollama
+    ollama_api_base: str = "http://localhost:11434"
+
+    # Upload
+    upload_dir: str | None = None
+    max_upload_size_mb: int = 50
 
     # File Watcher
     watch_debounce_seconds: float = 1.0
@@ -141,6 +158,21 @@ class OpiKoSettings(BaseSettings):
     # API
     api_request_timeout: float = 30.0
     health_check_timeout: float = 10.0
+
+    # Evaluate
+    evaluate_judge_model: str = "gpt-4o"
+    evaluate_faithfulness_threshold: float = 0.7
+    evaluate_answer_relevancy_threshold: float = 0.7
+    evaluate_context_precision_threshold: float = 0.7
+    evaluate_context_recall_threshold: float = 0.7
+    evaluate_hallucination_threshold: float = 0.3
+    evaluate_citation_accuracy_threshold: float = 0.7
+    evaluate_overall_threshold: float = 0.7
+    evaluate_auto_retry: bool = False
+    evaluate_auto: bool = False
+    evaluate_auto_poll_interval: int = 60
+    evaluate_auto_sample_rate: float = 1.0
+    evaluate_metric_weights: dict[str, float] | None = None
 
 
 def qdrant_collection_name(model_name: str) -> str:

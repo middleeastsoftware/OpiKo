@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet
@@ -11,6 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from opiko.ingest.db.pg_models import CredentialModel
 from opiko.ingest.repositories.pg_base import PgRepoBase
+
+
+@dataclass(frozen=True, slots=True)
+class CredentialRecord:
+    """Decrypted credential with optional base URL."""
+
+    api_key: str
+    base_url: str | None = None
 
 
 class PgCredentialRepo(PgRepoBase):
@@ -40,6 +49,7 @@ class PgCredentialRepo(PgRepoBase):
         name: str,
         raw_value: str,
         *,
+        base_url: str | None = None,
         session: AsyncSession | None = None,
     ) -> None:
         """Encrypt and store a credential (upsert)."""
@@ -52,6 +62,7 @@ class PgCredentialRepo(PgRepoBase):
             existing = await s.scalar(stmt)
             if existing is not None:
                 existing.encrypted_value = encrypted
+                existing.base_url = base_url
                 existing.updated_at = datetime.now(UTC)
             else:
                 model = CredentialModel(
@@ -59,6 +70,7 @@ class PgCredentialRepo(PgRepoBase):
                     provider=provider,
                     name=name,
                     encrypted_value=encrypted,
+                    base_url=base_url,
                 )
                 s.add(model)
             await s.flush()
@@ -97,6 +109,43 @@ class PgCredentialRepo(PgRepoBase):
             )
             return self._decrypt(model.encrypted_value)
 
+    async def get_credential(
+        self,
+        provider: str,
+        name: str | None = None,
+        *,
+        session: AsyncSession | None = None,
+    ) -> CredentialRecord | None:
+        """Decrypt and return a full credential record.
+
+        If *name* is None, returns the first active credential
+        for *provider*.
+        """
+        async with self._session_scope(session) as s:
+            stmt = select(CredentialModel).where(
+                CredentialModel.provider == provider,
+                CredentialModel.is_active.is_(True),
+            )
+            if name is not None:
+                stmt = stmt.where(
+                    CredentialModel.name == name,
+                )
+            stmt = stmt.limit(1)
+            model = await s.scalar(stmt)
+            if model is None:
+                return None
+
+            now = datetime.now(UTC)
+            await s.execute(
+                update(CredentialModel)
+                .where(CredentialModel.id == model.id)
+                .values(last_accessed_at=now),
+            )
+            return CredentialRecord(
+                api_key=self._decrypt(model.encrypted_value),
+                base_url=model.base_url,
+            )
+
     async def list_credentials(
         self,
         provider: str | None = None,
@@ -118,6 +167,7 @@ class PgCredentialRepo(PgRepoBase):
                     "provider": m.provider,
                     "name": m.name,
                     "is_active": m.is_active,
+                    "base_url": m.base_url,
                     "created_at": m.created_at,
                     "last_accessed_at": m.last_accessed_at,
                 }

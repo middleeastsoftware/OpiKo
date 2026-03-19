@@ -14,6 +14,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+import opiko.evaluate.db.pg_models  # noqa: E402, F401
+import opiko.refine.db.pg_models  # noqa: E402, F401
+import opiko.retrieve.db.pg_models  # noqa: E402, F401
 from opiko.ingest.db.pg_models import Base  # noqa: E402
 
 target_metadata = Base.metadata

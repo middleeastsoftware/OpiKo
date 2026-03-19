@@ -19,3 +19,39 @@ class EmbedderError(OpikoError):
 
 class StoreError(OpikoError):
     """Raised when a store operation fails."""
+
+
+class EnricherError(OpikoError):
+    """Raised when an enrichment operation fails."""
+
+
+class WatcherError(OpikoError):
+    """Raised when file watching fails."""
+
+
+class CredentialError(OpikoError):
+    """Raised when a required credential cannot be resolved."""
+
+
+class RetrieveError(OpikoError):
+    """Raised when a retrieve operation fails."""
+
+
+class FilterError(RetrieveError):
+    """Raised when search filter resolution fails."""
+
+
+class HydrationError(RetrieveError):
+    """Raised when result hydration fails."""
+
+
+class LLMClientError(OpikoError):
+    """Raised when an LLM client operation fails."""
+
+
+class EvaluateError(OpikoError):
+    """Raised when an evaluation operation fails."""
+
+
+class UploadError(OpikoError):
+    """Raised when a file upload fails."""

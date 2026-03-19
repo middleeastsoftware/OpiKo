@@ -25,6 +25,7 @@ class PgJobRepo(PgRepoBase):
         return IngestJob(
             id=model.id,
             status=model.status,
+            collection=model.collection,
             profile=model.profile,
             total_docs=model.total_docs,
             succeeded=model.succeeded,
@@ -40,6 +41,7 @@ class PgJobRepo(PgRepoBase):
         return IngestJobModel(
             id=job.id,
             status=job.status,
+            collection=job.collection,
             profile=job.profile,
             total_docs=job.total_docs,
             succeeded=job.succeeded,
@@ -128,20 +130,47 @@ class PgJobRepo(PgRepoBase):
                 )
                 await s.execute(stmt)
 
+    async def increment_stats(
+        self,
+        id: uuid.UUID,
+        *,
+        succeeded: int = 0,
+        failed: int = 0,
+        skipped: int = 0,
+        session: AsyncSession | None = None,
+    ) -> None:
+        """Atomically increment job stat counters using SQL-level arithmetic."""
+        async with self._session_scope(session) as s:
+            values: dict[str, object] = {}
+            if succeeded:
+                values["succeeded"] = IngestJobModel.succeeded + succeeded
+            if failed:
+                values["failed"] = IngestJobModel.failed + failed
+            if skipped:
+                values["skipped"] = IngestJobModel.skipped + skipped
+            if values:
+                stmt = (
+                    update(IngestJobModel)
+                    .where(IngestJobModel.id == id)
+                    .values(**values)
+                )
+                await s.execute(stmt)
+
     async def list(
         self,
         *,
+        collection: str | None = None,
         limit: int = 50,
         offset: int = 0,
         session: AsyncSession | None = None,
     ) -> builtins.list[IngestJob]:
         async with self._session_scope(session) as s:
-            stmt = (
-                select(IngestJobModel)
-                .order_by(IngestJobModel.started_at.desc())
-                .limit(limit)
-                .offset(offset)
+            stmt = select(IngestJobModel).order_by(
+                IngestJobModel.started_at.desc()
             )
+            if collection is not None:
+                stmt = stmt.where(IngestJobModel.collection == collection)
+            stmt = stmt.limit(limit).offset(offset)
             results = await s.scalars(stmt)
             return [self._job_to_domain(r) for r in results]
 

@@ -11,6 +11,7 @@ from opiko.ingest.models import (
     IngestReport,
     SourceConfig,
     SourceProfile,
+    SourceType,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "IngestReport",
     "SourceConfig",
     "SourceProfile",
+    "SourceType",
 ]

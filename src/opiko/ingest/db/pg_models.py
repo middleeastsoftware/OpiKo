@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any, ClassVar
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Enum,
@@ -85,6 +86,15 @@ class JobStatus(enum.StrEnum):
     partial = "partial"
 
 
+class SourceType(enum.StrEnum):
+    """How the document was provided to the ingest pipeline."""
+
+    path = "path"
+    upload = "upload"
+    url = "url"
+    s3 = "s3"
+
+
 class ErrorStep(enum.StrEnum):
     """Pipeline step where an error occurred."""
 
@@ -117,6 +127,7 @@ class Base(DeclarativeBase):
         ),
         JobStatus: Enum(JobStatus, name="job_status", native_enum=True),
         ErrorStep: Enum(ErrorStep, name="error_step", native_enum=True),
+        SourceType: Enum(SourceType, name="source_type", native_enum=True),
     }
 
 
@@ -140,7 +151,17 @@ class DocumentModel(Base):
         default=DocumentStatus.pending
     )
     total_chunks: Mapped[int | None] = mapped_column(Integer, default=None)
+    collection: Mapped[str] = mapped_column(
+        String(100), nullable=False, server_default="default"
+    )
     profile: Mapped[str | None] = mapped_column(String(100), default=None)
+    source_type: Mapped[SourceType | None] = mapped_column(default=None)
+    original_filename: Mapped[str | None] = mapped_column(
+        String(512), default=None
+    )
+    file_size_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now()
@@ -161,6 +182,9 @@ class DocumentModel(Base):
         Index("ix_documents_status", "status"),
         Index("ix_documents_source", "source"),
         Index("ix_documents_created_at", "created_at"),
+        Index("ix_documents_collection", "collection"),
+        Index("ix_documents_collection_status", "collection", "status"),
+        Index("ix_documents_source_type", "source_type"),
     )
 
 
@@ -220,6 +244,7 @@ class IngestJobModel(Base):
         SAUuid, primary_key=True, default=uuid.uuid4
     )
     status: Mapped[JobStatus] = mapped_column(default=JobStatus.running)
+    collection: Mapped[str | None] = mapped_column(String(100), default=None)
     profile: Mapped[str | None] = mapped_column(String(100), default=None)
     total_docs: Mapped[int] = mapped_column(Integer, default=0)
     succeeded: Mapped[int] = mapped_column(Integer, default=0)
@@ -292,6 +317,9 @@ class CredentialModel(Base):
     encrypted_value: Mapped[str] = mapped_column(
         Text, nullable=False
     )
+    base_url: Mapped[str | None] = mapped_column(
+        String(1024), nullable=True, default=None
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True
     )
@@ -327,4 +355,5 @@ __all__ = [
     "IngestErrorModel",
     "IngestJobModel",
     "JobStatus",
+    "SourceType",
 ]

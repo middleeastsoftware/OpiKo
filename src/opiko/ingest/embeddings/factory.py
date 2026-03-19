@@ -6,67 +6,59 @@ from typing import TYPE_CHECKING
 
 from opiko.ingest.embeddings.base import BaseEmbedder
 from opiko.shared.config import OpiKoSettings
-from opiko.shared.exceptions import EmbedderError
+from opiko.shared.exceptions import CredentialError, EmbedderError
 
 if TYPE_CHECKING:
-    from opiko.ingest.repositories.pg_credential import (
-        PgCredentialRepo,
-    )
+    from opiko.shared.credentials import CredentialResolver
 
 
 async def get_embedder(
     settings: OpiKoSettings,
-    credential_repo: PgCredentialRepo | None = None,
+    resolver: CredentialResolver | None = None,
 ) -> BaseEmbedder:
     """Create an embedder based on settings.
 
-    Key resolution order:
-    1. Environment variable (settings.openai_api_key etc.)
-    2. Credential repo (DB-stored encrypted key)
-    3. EmbedderError if neither available
+    Key resolution is delegated to the ``CredentialResolver``
+    (DB → env → error).  When no resolver is provided, an env-only
+    instance is created automatically.
     """
+    if resolver is None:
+        from opiko.shared.credentials import CredentialResolver as _CR
+
+        resolver = _CR(settings)
+
     provider = settings.embedding_provider
+    cred_name = settings.embedding_credential_name
 
     if provider == "openai":
-        key = settings.openai_api_key
-        if not key and credential_repo is not None:
-            key = await credential_repo.get_value("openai")
-        if not key:
-            msg = (
-                "OpenAI API key required. Set "
-                "OPIKO_OPENAI_API_KEY or store via "
-                "credential repo."
-            )
-            raise EmbedderError(msg)
+        try:
+            cred = await resolver.resolve_full("openai", name=cred_name)
+        except CredentialError as exc:
+            raise EmbedderError(str(exc)) from exc
 
         from opiko.ingest.embeddings.openai import (
             OpenAIEmbedder,
         )
 
         return OpenAIEmbedder(
-            api_key=key,
+            api_key=cred.api_key,
             model=settings.embedding_model,
             dims=settings.embedding_dimensions,
+            base_url=cred.base_url,
         )
 
     if provider == "cohere":
-        key = settings.cohere_api_key
-        if not key and credential_repo is not None:
-            key = await credential_repo.get_value("cohere")
-        if not key:
-            msg = (
-                "Cohere API key required. Set "
-                "OPIKO_COHERE_API_KEY or store via "
-                "credential repo."
-            )
-            raise EmbedderError(msg)
+        try:
+            cred = await resolver.resolve_full("cohere", name=cred_name)
+        except CredentialError as exc:
+            raise EmbedderError(str(exc)) from exc
 
         from opiko.ingest.embeddings.cohere import (
             CohereEmbedder,
         )
 
         return CohereEmbedder(
-            api_key=key,
+            api_key=cred.api_key,
             model=settings.embedding_model,
             dims=settings.embedding_dimensions,
         )

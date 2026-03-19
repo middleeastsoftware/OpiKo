@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import traceback
 import uuid
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from opiko.ingest.db.pg_models import (
     DocumentStatus,
     ErrorStep,
     JobStatus,
+    SourceType,
 )
 from opiko.ingest.loaders.registry import LoaderRegistry
 from opiko.ingest.models import (
@@ -45,16 +47,41 @@ class IngestPipeline:
         settings: OpiKoSettings,
     ) -> None:
         self._registry = registry
-        self._chunker = chunker
+        self._default_chunker = chunker
         self._coordinator = coordinator
         self._doc_repo = doc_repo
         self._job_repo = job_repo
         self._settings = settings
 
+    def _get_chunker(
+        self,
+        profile: SourceProfile | None,
+    ) -> BaseChunker:
+        """Return profile-specific chunker or the default."""
+        if profile is not None and profile.chunking is not None:
+            from opiko.ingest.chunking.factory import get_chunker
+
+            return get_chunker(config=profile.chunking)
+        return self._default_chunker
+
+    @staticmethod
+    def _detect_source_type(source: str) -> SourceType:
+        """Auto-detect source type from the source string."""
+        if source.startswith(("http://", "https://")):
+            return SourceType.url
+        if source.startswith("s3://"):
+            return SourceType.s3
+        return SourceType.path
+
     async def run(
         self,
         source: str,
         profile: SourceProfile | None = None,
+        collection: str = "default",
+        *,
+        source_type: SourceType | None = None,
+        original_filename: str | None = None,
+        file_size_bytes: int | None = None,
     ) -> IngestReport:
         """Run the ingest pipeline on *source*."""
         with tracer.start_as_current_span("ingest.pipeline.run"):
@@ -62,6 +89,7 @@ class IngestPipeline:
             job = IngestJob(
                 id=uuid.uuid4(),
                 status=JobStatus.running,
+                collection=collection,
                 profile=profile.name if profile else None,
                 started_at=started,
             )
@@ -69,7 +97,12 @@ class IngestPipeline:
 
             sources = self._discover_sources(source)
             await self._job_repo.update_stats(
-                job.id, total_docs=len(sources),
+                job.id,
+                total_docs=len(sources),
+            )
+
+            resolved_source_type = source_type or self._detect_source_type(
+                source,
             )
 
             sem = asyncio.Semaphore(
@@ -84,7 +117,13 @@ class IngestPipeline:
                 nonlocal succeeded, skipped, failed
                 async with sem:
                     result = await self._process_source(
-                        src, job.id, profile,
+                        src,
+                        job.id,
+                        profile,
+                        collection,
+                        source_type=resolved_source_type,
+                        original_filename=original_filename,
+                        file_size_bytes=file_size_bytes,
                     )
                     if result == "succeeded":
                         succeeded += 1
@@ -149,6 +188,11 @@ class IngestPipeline:
         source: str,
         job_id: uuid.UUID,
         profile: SourceProfile | None,
+        collection: str = "default",
+        *,
+        source_type: SourceType | None = None,
+        original_filename: str | None = None,
+        file_size_bytes: int | None = None,
     ) -> str | IngestError:
         """Process a single source. Returns 'succeeded'/'skipped' or error."""
         try:
@@ -157,6 +201,7 @@ class IngestPipeline:
 
             existing = await self._doc_repo.get_by_hash(
                 doc.content_hash,
+                collection=collection,
             )
             if existing is not None:
                 logger.info(
@@ -165,24 +210,33 @@ class IngestPipeline:
                 )
                 return "skipped"
 
-            chunks = await self._chunker.chunk(doc)
+            chunker = self._get_chunker(profile)
+            chunks = await chunker.chunk(doc)
 
-            doc = doc.model_copy(
-                update={
-                    "status": DocumentStatus.storing,
-                    "total_chunks": len(chunks),
-                    "profile": (
-                        profile.name if profile else None
-                    ),
-                },
-            )
+            update: dict[str, object] = {
+                "status": DocumentStatus.storing,
+                "total_chunks": len(chunks),
+                "collection": collection,
+                "profile": (profile.name if profile else None),
+            }
+            if source_type is not None:
+                update["source_type"] = source_type
+            if original_filename is not None:
+                update["original_filename"] = original_filename
+            if file_size_bytes is not None:
+                update["file_size_bytes"] = file_size_bytes
 
-            await self._coordinator.write_document(
-                doc, chunks, doc.metadata,
+            doc = doc.model_copy(update=update)
+
+            await self._coordinator.ingest_document(
+                doc,
+                chunks,
+                doc.metadata,
             )
 
             await self._doc_repo.update_status(
-                doc.id, DocumentStatus.completed,
+                doc.id,
+                DocumentStatus.completed,
             )
 
             logger.info(
@@ -192,12 +246,21 @@ class IngestPipeline:
             )
             return "succeeded"
 
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             logger.error(
                 "Failed to ingest {source}: {error}",
                 source=source,
                 error=str(exc),
             )
+            # Mark document as failed if we got past loading
+            if "doc" in dir():
+                with contextlib.suppress(Exception):
+                    await self._doc_repo.update_status(
+                        doc.id,
+                        DocumentStatus.failed,
+                    )
             error = IngestError(
                 id=uuid.uuid4(),
                 job_id=job_id,

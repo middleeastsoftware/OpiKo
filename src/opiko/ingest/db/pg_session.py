@@ -21,8 +21,8 @@ def create_engine(settings: OpiKoSettings) -> AsyncEngine:
         settings.pg_dsn,
         pool_size=settings.pg_pool_size,
         max_overflow=settings.pg_max_overflow,
-        pool_timeout=30,
-        connect_args={"timeout": 10},
+        pool_timeout=settings.pg_pool_timeout,
+        connect_args={"timeout": settings.pg_connect_timeout},
         echo=False,
     )
 

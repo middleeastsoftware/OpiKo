@@ -1,0 +1,4809 @@
+{
+  "info": {
+    "name": "OpiKo API Tests",
+    "description": "131 test requests for the OpiKo Modular RAG API.\n\nExecution order: Run folders 0-8 in order, then 10-11 (search needs ingested data). Folder 9 (Reset) is destructive \u2014 run last.\n\nPrerequisite: OPIKO_CREDENTIAL_ENCRYPTION_KEY must be set for folder 7 (Credentials).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "job_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doc_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "query_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "random_uuid",
+      "value": "00000000-0000-0000-0000-000000000000",
+      "type": "string"
+    },
+    {
+      "key": "credential_provider",
+      "value": "openai",
+      "type": "string"
+    },
+    {
+      "key": "credential_name",
+      "value": "test-key",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. OpenAPI & Docs",
+      "item": [
+        {
+          "name": "01 \u2014 Swagger UI loads",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/docs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "docs"
+              ]
+            },
+            "description": "Verify Swagger UI is accessible and returns HTML."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is HTML', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 \u2014 ReDoc loads",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/redoc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "redoc"
+              ]
+            },
+            "description": "Verify ReDoc documentation is accessible."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is HTML', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 \u2014 OpenAPI JSON valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/openapi.json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            },
+            "description": "Verify OpenAPI spec is valid JSON with paths and components."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has paths', () => pm.expect(json).to.have.property('paths'));",
+                  "pm.test('Has components', () => pm.expect(json).to.have.property('components'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 \u2014 Tag metadata present",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/openapi.json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            },
+            "description": "Verify OpenAPI spec has 5 tags with descriptions."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has 5 tags', () => {",
+                  "  pm.expect(json.tags).to.be.an('array');",
+                  "  pm.expect(json.tags.length).to.eql(5);",
+                  "});",
+                  "pm.test('Tags have descriptions', () => {",
+                  "  json.tags.forEach(tag => {",
+                  "    pm.expect(tag).to.have.property('description');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "05 \u2014 All stores healthy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verify all 3 stores report healthy."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Overall healthy', () => pm.expect(json.overall_healthy).to.be.true);",
+                  "pm.test('Has 3 stores', () => pm.expect(json.stores).to.have.lengthOf(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 \u2014 Response structure",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verify each store has name, healthy, latency_ms fields."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Stores have required fields', () => {",
+                  "  json.stores.forEach(store => {",
+                  "    pm.expect(store).to.have.property('name');",
+                  "    pm.expect(store).to.have.property('healthy');",
+                  "    pm.expect(store).to.have.property('latency_ms');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 \u2014 Latency is positive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verify latency values are positive numbers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('All latencies positive', () => {",
+                  "  json.stores.forEach(store => {",
+                  "    pm.expect(store.latency_ms).to.be.above(0);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 \u2014 Store names correct",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verify store names are postgresql, mongodb, qdrant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const names = json.stores.map(s => s.name).sort();",
+                  "pm.test('Correct store names', () => {",
+                  "  pm.expect(names).to.eql(['mongodb', 'postgresql', 'qdrant']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 \u2014 Unhealthy store (manual: stop qdrant first)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "MANUAL: Stop qdrant container first (docker compose stop qdrant). Expect 503 and overall_healthy=false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 503', () => pm.response.to.have.status(503));",
+                  "const json = pm.response.json();",
+                  "pm.test('Overall unhealthy', () => pm.expect(json.overall_healthy).to.be.false);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Ingest \u2014 Run",
+      "item": [
+        {
+          "name": "10 \u2014 Ingest local txt file",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/sample.txt\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest a plain text file."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has job', () => pm.expect(json).to.have.property('job'));",
+                  "pm.test('Job has id', () => pm.expect(json.job).to.have.property('id'));",
+                  "pm.collectionVariables.set('job_id', json.job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 \u2014 Ingest local md file",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/sample.md\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest a markdown file."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has job', () => pm.expect(json).to.have.property('job'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 \u2014 Ingest with profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/sample.txt\", \"profile\": \"test\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest with a named profile."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 \u2014 Non-existent source",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"/nonexistent/path\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest from a path that does not exist. Expect job with errors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has job', () => pm.expect(json).to.have.property('job'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 \u2014 Empty source string",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest with empty source string. Business logic handles."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 \u2014 Missing source field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Missing required source field. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 \u2014 Invalid JSON body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "not json"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Send invalid JSON. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 \u2014 Extra fields ignored",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/sample.txt\", \"foo\": \"bar\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Extra unknown fields should be ignored."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 \u2014 Source with spaces in path",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test data/\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Source path with spaces. Should handle gracefully."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 \u2014 No body at all",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "POST with no body. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 \u2014 Non-existent profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/sample.txt\", \"profile\": \"nonexistent_xyz\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Profile that does not exist. Warning logged, still succeeds."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 \u2014 Directory source",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source\": \"tests/manual/test_data/\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/run",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "run"
+              ]
+            },
+            "description": "Ingest all files in a directory."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has job', () => pm.expect(json).to.have.property('job'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Ingest \u2014 Jobs",
+      "item": [
+        {
+          "name": "22 \u2014 List jobs default",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ]
+            },
+            "description": "List all ingest jobs with default pagination."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Is array', () => pm.expect(json).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 \u2014 List jobs limit=5",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?limit=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "List jobs with limit of 5."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Max 5 items', () => pm.expect(json.length).to.be.at.most(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 \u2014 List jobs offset=1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?offset=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "List jobs skipping the first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Is array', () => pm.expect(json).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 \u2014 List jobs limit=1 offset=0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?limit=1&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Exactly one job."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Exactly 1 item', () => pm.expect(json.length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 \u2014 List jobs limit=0 (invalid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?limit=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "limit=0 violates ge=1. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 \u2014 List jobs limit=101 (invalid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?limit=101",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            },
+            "description": "limit=101 violates le=100. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 \u2014 List jobs offset=-1 (invalid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?offset=-1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "-1"
+                }
+              ]
+            },
+            "description": "offset=-1 violates ge=0. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 \u2014 List jobs limit=100 (boundary)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs?limit=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "limit=100 is the max valid. Expect 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 \u2014 Get job by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Get job detail by ID (set from test 10)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has job', () => pm.expect(json).to.have.property('job'));",
+                  "pm.test('Has errors list', () => pm.expect(json).to.have.property('errors'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 \u2014 Get job not found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{random_uuid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{random_uuid}}"
+              ]
+            },
+            "description": "Non-existent job UUID. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 \u2014 Get job invalid UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Invalid UUID format. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33 \u2014 Get job with errors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Retrieve job and check for errors list (may be empty or populated)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Errors is array', () => pm.expect(json.errors).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Ingest \u2014 Retry",
+      "item": [
+        {
+          "name": "34 \u2014 Retry job with failures",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}",
+                "retry"
+              ]
+            },
+            "description": "Retry a job (may or may not have failures)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has message', () => pm.expect(json).to.have.property('message'));",
+                  "pm.test('Has reports', () => pm.expect(json).to.have.property('reports'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 \u2014 Retry job no failures",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}",
+                "retry"
+              ]
+            },
+            "description": "Retry job that has no failed documents."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has message', () => pm.expect(json).to.have.property('message'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 \u2014 Retry non-existent job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{random_uuid}}/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{random_uuid}}",
+                "retry"
+              ]
+            },
+            "description": "Retry non-existent job. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37 \u2014 Retry invalid UUID",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/not-a-uuid/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "not-a-uuid",
+                "retry"
+              ]
+            },
+            "description": "Invalid UUID for retry. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 \u2014 Retry completed job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}",
+                "retry"
+              ]
+            },
+            "description": "Retry a completed job \u2014 expect empty reports."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Reports is array', () => pm.expect(json.reports).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "39 \u2014 Retry running job (best effort)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/jobs/{{job_id}}/retry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "jobs",
+                "{{job_id}}",
+                "retry"
+              ]
+            },
+            "description": "Retry job that may still be running. Should handle gracefully."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Ingest \u2014 Embed & Enrich",
+      "item": [
+        {
+          "name": "40 \u2014 Embed pending chunks",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/embed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "embed"
+              ]
+            },
+            "description": "Embed all pending chunks."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has count', () => pm.expect(json).to.have.property('count'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 \u2014 Embed no pending",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/embed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "embed"
+              ]
+            },
+            "description": "Second embed call \u2014 no pending chunks left."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Count is 0', () => pm.expect(json.count).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "42 \u2014 Embed idempotent (run twice)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/embed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "embed"
+              ]
+            },
+            "description": "Third embed call \u2014 still idempotent, count=0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Count is 0', () => pm.expect(json.count).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43 \u2014 Enrich default",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Enrich with defaults (all types)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has count', () => pm.expect(json).to.have.property('count'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44 \u2014 Enrich type=summary",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"summary\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Enrich only summaries."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "45 \u2014 Enrich type=entities",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"entities\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Enrich only entities."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "46 \u2014 Enrich type=keywords",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"keywords\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Enrich only keywords."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "47 \u2014 Enrich force=true",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"force\": true}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Force re-enrich already-enriched chunks."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "48 \u2014 Enrich unknown type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"nonexistent\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "Unknown enrichment type \u2014 returns count=0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Count is 0', () => pm.expect(json.count).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "49 \u2014 Enrich no body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ingest/enrich",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "enrich"
+              ]
+            },
+            "description": "POST with no body. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Ingest \u2014 Documents",
+      "item": [
+        {
+          "name": "50 \u2014 List docs default",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ]
+            },
+            "description": "List documents with default pagination."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Is array', () => pm.expect(json).to.be.an('array'));",
+                  "if (json.length > 0) {",
+                  "  pm.collectionVariables.set('doc_id', json[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "51 \u2014 List docs limit=5",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?limit=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "List documents with limit of 5."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Max 5 items', () => pm.expect(json.length).to.be.at.most(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "52 \u2014 List docs offset=0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "List documents starting from offset 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "53 \u2014 List docs status=completed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?status=completed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "completed"
+                }
+              ]
+            },
+            "description": "Filter documents by completed status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('All completed', () => {",
+                  "  json.forEach(doc => pm.expect(doc.status).to.eql('completed'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "54 \u2014 List docs status=failed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?status=failed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "failed"
+                }
+              ]
+            },
+            "description": "Filter documents by failed status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "55 \u2014 List docs status=pending",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?status=pending",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            },
+            "description": "Filter documents by pending status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "56 \u2014 List docs invalid status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?status=invalid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "invalid"
+                }
+              ]
+            },
+            "description": "Invalid status value. Expect 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "57 \u2014 List docs empty status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?status=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Empty status string. Expect 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "58 \u2014 List docs limit=0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?limit=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "limit=0 violates ge=1. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "59 \u2014 List docs limit=101",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?limit=101",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            },
+            "description": "limit=101 violates le=100. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "60 \u2014 List docs limit=100",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?limit=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "limit=100 is the max valid. Expect 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "61 \u2014 Get document by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents/{{doc_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents",
+                "{{doc_id}}"
+              ]
+            },
+            "description": "Get document detail with chunks."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has document', () => pm.expect(json).to.have.property('document'));",
+                  "pm.test('Has chunks', () => pm.expect(json).to.have.property('chunks'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 \u2014 Get doc not found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents/{{random_uuid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents",
+                "{{random_uuid}}"
+              ]
+            },
+            "description": "Non-existent document. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "63 \u2014 Get doc invalid UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Invalid UUID format. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "130 \u2014 List docs collection=default",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?collection=default",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "collection",
+                  "value": "default"
+                }
+              ]
+            },
+            "description": "Filter documents by collection=default. Verify all returned items belong to that collection."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is array', () => pm.expect(json).to.be.an('array'));",
+                  "pm.test('All items have collection=default', () => {",
+                  "  json.forEach(doc => pm.expect(doc.collection).to.eql('default'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "131 \u2014 List docs collection=nonexistent",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ingest/documents?collection=nonexistent_xyz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "collection",
+                  "value": "nonexistent_xyz"
+                }
+              ]
+            },
+            "description": "Filter documents by a non-existent collection. Expect empty array."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is empty array', () => {",
+                  "  pm.expect(json).to.be.an('array');",
+                  "  pm.expect(json).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Credentials",
+      "item": [
+        {
+          "name": "97 \u2014 Store OpenAI credential",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\", \"name\": \"test-key\", \"value\": \"sk-test-postman-123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store an OpenAI credential. Expect 201 with metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has id', () => pm.expect(json).to.have.property('id'));",
+                  "pm.test('Provider is openai', () => pm.expect(json.provider).to.eql('openai'));",
+                  "pm.test('Name is test-key', () => pm.expect(json.name).to.eql('test-key'));",
+                  "pm.test('Is active', () => pm.expect(json.is_active).to.be.true);",
+                  "pm.test('Has created_at', () => pm.expect(json).to.have.property('created_at'));",
+                  "pm.collectionVariables.set('credential_provider', json.provider);",
+                  "pm.collectionVariables.set('credential_name', json.name);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "98 \u2014 Store Cohere credential",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"cohere\", \"name\": \"cohere-key\", \"value\": \"co-test-123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store a Cohere credential. Expect 201."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Provider is cohere', () => pm.expect(json.provider).to.eql('cohere'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "99 \u2014 Store credential upsert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\", \"name\": \"test-key\", \"value\": \"sk-updated-456\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Upsert existing credential with new value. Expect 201 (same provider+name accepted)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Provider is openai', () => pm.expect(json.provider).to.eql('openai'));",
+                  "pm.test('Name is test-key', () => pm.expect(json.name).to.eql('test-key'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "100 \u2014 Store credential empty value",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\", \"name\": \"x\", \"value\": \"\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store credential with empty value. Expect 422 (min_length=1 violation)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "101 \u2014 Store credential missing provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"x\", \"value\": \"sk-123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store credential without provider field. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "102 \u2014 Store credential missing name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\", \"value\": \"sk-123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store credential without name field. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "103 \u2014 Store credential no body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Store credential with no request body. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "104 \u2014 List all credentials",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "List all credentials. Expect array with metadata only (no value field)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is array', () => pm.expect(json).to.be.an('array'));",
+                  "pm.test('Items have metadata fields', () => {",
+                  "  json.forEach(item => {",
+                  "    pm.expect(item).to.have.property('id');",
+                  "    pm.expect(item).to.have.property('provider');",
+                  "    pm.expect(item).to.have.property('name');",
+                  "    pm.expect(item).to.have.property('is_active');",
+                  "    pm.expect(item).to.have.property('created_at');",
+                  "  });",
+                  "});",
+                  "pm.test('No value field exposed', () => {",
+                  "  json.forEach(item => {",
+                  "    pm.expect(item).to.not.have.property('value');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "105 \u2014 List credentials provider=openai",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials?provider=openai",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ],
+              "query": [
+                {
+                  "key": "provider",
+                  "value": "openai"
+                }
+              ]
+            },
+            "description": "List credentials filtered by provider=openai."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is array', () => pm.expect(json).to.be.an('array'));",
+                  "pm.test('All items have provider=openai', () => {",
+                  "  json.forEach(item => pm.expect(item.provider).to.eql('openai'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "106 \u2014 List credentials provider=nonexistent",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials?provider=nonexistent_xyz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ],
+              "query": [
+                {
+                  "key": "provider",
+                  "value": "nonexistent_xyz"
+                }
+              ]
+            },
+            "description": "List credentials with a non-existent provider filter. Expect empty array."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is empty array', () => {",
+                  "  pm.expect(json).to.be.an('array');",
+                  "  pm.expect(json).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "107 \u2014 List credentials metadata only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "Verify credential list items match CredentialMetadata schema only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is array', () => pm.expect(json).to.be.an('array'));",
+                  "pm.test('Keys match CredentialMetadata schema', () => {",
+                  "  const expectedKeys = ['id', 'provider', 'name', 'is_active', 'created_at', 'last_accessed_at'];",
+                  "  json.forEach(item => {",
+                  "    const keys = Object.keys(item);",
+                  "    expectedKeys.forEach(k => pm.expect(keys).to.include(k));",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "108 \u2014 Deactivate credential",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/openai/test-key/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "openai",
+                "test-key",
+                "deactivate"
+              ]
+            },
+            "description": "Deactivate the OpenAI test credential. Expect is_active=false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('is_active is false', () => pm.expect(json.is_active).to.be.false);",
+                  "pm.test('Provider is openai', () => pm.expect(json.provider).to.eql('openai'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "109 \u2014 Deactivate already-inactive",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/openai/test-key/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "openai",
+                "test-key",
+                "deactivate"
+              ]
+            },
+            "description": "Deactivate an already-inactive credential. Expect idempotent 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Still is_active=false', () => pm.expect(json.is_active).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "110 \u2014 Deactivate non-existent credential",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/openai/nonexistent/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "openai",
+                "nonexistent",
+                "deactivate"
+              ]
+            },
+            "description": "Deactivate a non-existent credential name. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "111 \u2014 Deactivate non-existent provider",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/fakeprov/fakename/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "fakeprov",
+                "fakename",
+                "deactivate"
+              ]
+            },
+            "description": "Deactivate with non-existent provider. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "112 \u2014 Validate openai (env fallback)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "validate"
+              ]
+            },
+            "description": "Validate OpenAI using env var fallback. Expect success, provider, model, latency_ms."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has success', () => pm.expect(json).to.have.property('success'));",
+                  "pm.test('Provider is openai', () => pm.expect(json.provider).to.eql('openai'));",
+                  "pm.test('Has model', () => pm.expect(json).to.have.property('model'));",
+                  "pm.test('Has latency_ms', () => pm.expect(json).to.have.property('latency_ms'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "113 \u2014 Validate with credential_name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"openai\", \"credential_name\": \"test-key\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "validate"
+              ]
+            },
+            "description": "Validate OpenAI using a stored credential name."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has success bool', () => pm.expect(json.success).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "114 \u2014 Validate unsupported provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"unsupported_xyz\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "validate"
+              ]
+            },
+            "description": "Validate with unsupported provider. Expect 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "115 \u2014 Validate local provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"provider\": \"local\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "validate"
+              ]
+            },
+            "description": "Validate the local provider. Expect success."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has success', () => pm.expect(json).to.have.property('success'));",
+                  "pm.test('Provider is local', () => pm.expect(json.provider).to.eql('local'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "116 \u2014 Validate missing provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/credentials/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "validate"
+              ]
+            },
+            "description": "Validate with empty body (missing provider). Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "117 \u2014 Delete Cohere credential",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/cohere/cohere-key",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "cohere",
+                "cohere-key"
+              ]
+            },
+            "description": "Delete the Cohere credential. Expect 204 empty body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Empty body', () => pm.expect(pm.response.text()).to.eql(''));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "118 \u2014 Delete non-existent credential",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/openai/nonexistent",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "openai",
+                "nonexistent"
+              ]
+            },
+            "description": "Delete a non-existent credential. Expect 204 (idempotent)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "119 \u2014 Delete OpenAI test credential",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials/openai/test-key",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials",
+                "openai",
+                "test-key"
+              ]
+            },
+            "description": "Cleanup: delete the OpenAI test credential."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "120 \u2014 Verify openai credentials cleaned up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials?provider=openai",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ],
+              "query": [
+                {
+                  "key": "provider",
+                  "value": "openai"
+                }
+              ]
+            },
+            "description": "Verify no openai credential with name=test-key remains."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('No item with name=test-key', () => {",
+                  "  const found = json.filter(i => i.provider === 'openai' && i.name === 'test-key');",
+                  "  pm.expect(found).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "121 \u2014 Verify cohere credentials cleaned up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/credentials?provider=cohere",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "credentials"
+              ],
+              "query": [
+                {
+                  "key": "provider",
+                  "value": "cohere"
+                }
+              ]
+            },
+            "description": "Verify no cohere credential with name=cohere-key remains."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('No item with name=cohere-key', () => {",
+                  "  const found = json.filter(i => i.provider === 'cohere' && i.name === 'cohere-key');",
+                  "  pm.expect(found).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Settings",
+      "item": [
+        {
+          "name": "122 \u2014 Get settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings"
+              ]
+            },
+            "description": "Retrieve application settings. Expect 200 with settings object."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has settings object', () => pm.expect(json).to.have.property('settings'));",
+                  "pm.test('Settings is object', () => pm.expect(json.settings).to.be.an('object'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "123 \u2014 Settings secrets masked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings"
+              ]
+            },
+            "description": "Verify secret fields are masked as \"********\" or null."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const s = json.settings;",
+                  "pm.test('pg_password is masked or null', () => {",
+                  "  pm.expect(s.pg_password === '********' || s.pg_password === null).to.be.true;",
+                  "});",
+                  "pm.test('credential_encryption_key is masked or null', () => {",
+                  "  pm.expect(s.credential_encryption_key === '********' || s.credential_encryption_key === null).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "124 \u2014 Settings non-secrets visible",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings"
+              ]
+            },
+            "description": "Verify non-secret fields are visible with correct types."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json().settings;",
+                  "pm.test('pg_host exists', () => pm.expect(s).to.have.property('pg_host'));",
+                  "pm.test('chunk_size is number', () => pm.expect(s.chunk_size).to.be.a('number'));",
+                  "pm.test('embedding_provider is string', () => pm.expect(s.embedding_provider).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "125 \u2014 Settings null secrets show null",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings"
+              ]
+            },
+            "description": "Verify unset API keys are null, not \"********\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json().settings;",
+                  "pm.test('Unset API keys are null not masked', () => {",
+                  "  const optionalKeys = ['anthropic_api_key', 'cohere_api_key'];",
+                  "  optionalKeys.forEach(k => {",
+                  "    if (s[k] !== '********') {",
+                  "      pm.expect(s[k]).to.be.null;",
+                  "    }",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "126 \u2014 Get provider status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "providers"
+              ]
+            },
+            "description": "Retrieve provider status overview. Expect 200 with providers array."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has providers array', () => {",
+                  "  pm.expect(json).to.have.property('providers');",
+                  "  pm.expect(json.providers).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "127 \u2014 Provider status has all providers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "providers"
+              ]
+            },
+            "description": "Verify all known providers are listed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const providers = pm.response.json().providers.map(p => p.provider);",
+                  "pm.test('Contains openai', () => pm.expect(providers).to.include('openai'));",
+                  "pm.test('Contains cohere', () => pm.expect(providers).to.include('cohere'));",
+                  "pm.test('Contains local', () => pm.expect(providers).to.include('local'));",
+                  "pm.test('Contains anthropic', () => pm.expect(providers).to.include('anthropic'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "128 \u2014 Provider status structure",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "providers"
+              ]
+            },
+            "description": "Verify each provider has the expected fields."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const providers = pm.response.json().providers;",
+                  "pm.test('Each provider has required fields', () => {",
+                  "  providers.forEach(p => {",
+                  "    pm.expect(p).to.have.property('provider');",
+                  "    pm.expect(p).to.have.property('type');",
+                  "    pm.expect(p).to.have.property('has_env_key');",
+                  "    pm.expect(p).to.have.property('has_db_credential');",
+                  "    pm.expect(p).to.have.property('configured_as');",
+                  "    pm.expect(p.configured_as).to.be.an('array');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "129 \u2014 Provider configured_as reflects config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "providers"
+              ]
+            },
+            "description": "Verify at least one provider has non-empty configured_as."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const providers = pm.response.json().providers;",
+                  "pm.test('At least one provider has non-empty configured_as', () => {",
+                  "  const hasConfig = providers.some(p => p.configured_as.length > 0);",
+                  "  pm.expect(hasConfig).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Ingest \u2014 Reset",
+      "description": "DESTRUCTIVE \u2014 run this folder LAST after all other tests.",
+      "item": [
+        {
+          "name": "64 \u2014 Reset confirm=true",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"confirm\": true}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "reset"
+              ]
+            },
+            "description": "Reset all stores. DESTRUCTIVE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has message', () => pm.expect(json).to.have.property('message'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "65 \u2014 Reset confirm=false",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"confirm\": false}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "reset"
+              ]
+            },
+            "description": "Reset without confirmation. Expect 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "66 \u2014 Reset no body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ingest/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "reset"
+              ]
+            },
+            "description": "Reset with no body. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "67 \u2014 Reset missing confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "reset"
+              ]
+            },
+            "description": "Missing required confirm field. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "68 \u2014 Reset non-boolean confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"confirm\": \"yes\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ingest/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ingest",
+                "reset"
+              ]
+            },
+            "description": "confirm is string not boolean. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Retrieve \u2014 Search",
+      "item": [
+        {
+          "name": "69 \u2014 Simple search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Basic search query."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has results', () => pm.expect(json).to.have.property('results'));",
+                  "pm.test('Has query_id', () => pm.expect(json).to.have.property('query_id'));",
+                  "pm.collectionVariables.set('query_id', json.query_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "70 \u2014 Search top_k=1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"top_k\": 1}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search with top_k=1."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Max 1 result', () => pm.expect(json.results.length).to.be.at.most(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "71 \u2014 Search top_k=100",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"top_k\": 100}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search with top_k=100 (max valid)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "72 \u2014 Search top_k=0 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"top_k\": 0}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "top_k=0 violates ge=1. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "73 \u2014 Search top_k=101 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"top_k\": 101}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "top_k=101 violates le=100. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "74 \u2014 Search top_k=-1 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"top_k\": -1}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "top_k=-1 invalid. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "75 \u2014 Search threshold=0.0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"score_threshold\": 0.0}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "score_threshold=0.0 (min valid)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "76 \u2014 Search threshold=1.0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"score_threshold\": 1.0}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "score_threshold=1.0 (max valid)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "77 \u2014 Search threshold=-0.1 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"score_threshold\": -0.1}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "score_threshold=-0.1 invalid. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "78 \u2014 Search threshold=1.1 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"score_threshold\": 1.1}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "score_threshold=1.1 invalid. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "79 \u2014 Search with collection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"collection\": \"opiko_test\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search specifying a collection name."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "80 \u2014 Search with source filter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"filters\": {\"source\": \"/data\"}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search with source path filter."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "81 \u2014 Search with file_type filter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"filters\": {\"file_type\": \"pdf\"}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search filtering by file type."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "82 \u2014 Search with date filters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"filters\": {\"date_from\": \"2024-01-01T00:00:00Z\"}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search filtering by creation date."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "83 \u2014 Search with custom_tags",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"filters\": {\"custom_tags\": [\"legal\"]}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search filtering by custom tags."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "84 \u2014 Search with metadata filter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"test\", \"filters\": {\"metadata\": {\"key\": \"val\"}}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search filtering by arbitrary metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "85 \u2014 Search all filters combined",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"RAG pipeline\", \"top_k\": 5, \"score_threshold\": 0.3, \"collection\": \"opiko_test\", \"filters\": {\"source\": \"tests/\", \"file_type\": \"text\", \"date_from\": \"2024-01-01T00:00:00Z\", \"date_to\": \"2027-12-31T23:59:59Z\", \"custom_tags\": [\"test\"], \"metadata\": {\"env\": \"test\"}}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Search with every filter and parameter combined."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "86 \u2014 Search missing query",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Missing required query field. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "87 \u2014 Search empty query",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\": \"\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "Empty query string. Business logic handles."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "88 \u2014 Search no body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/retrieve/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "search"
+              ]
+            },
+            "description": "POST with no body. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Retrieve \u2014 History",
+      "item": [
+        {
+          "name": "89 \u2014 History default",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history"
+              ]
+            },
+            "description": "List search history with defaults."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Is array', () => pm.expect(json).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "90 \u2014 History limit=5",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history?limit=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "History with limit of 5."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Max 5 items', () => pm.expect(json.length).to.be.at.most(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "91 \u2014 History offset=0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history?offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "History from offset 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "92 \u2014 History limit=0 (invalid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history?limit=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "limit=0 violates ge=1. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "93 \u2014 History limit=101 (invalid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history?limit=101",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            },
+            "description": "limit=101 violates le=100. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "94 \u2014 Get search log by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history/{{query_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history",
+                "{{query_id}}"
+              ]
+            },
+            "description": "Get search log detail by query ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has query_id', () => pm.expect(json).to.have.property('query_id'));",
+                  "pm.test('Has query_text', () => pm.expect(json).to.have.property('query_text'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "95 \u2014 Get log not found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history/{{random_uuid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history",
+                "{{random_uuid}}"
+              ]
+            },
+            "description": "Non-existent query ID. Expect 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "96 \u2014 Get log invalid UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/retrieve/history/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "retrieve",
+                "history",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Invalid UUID format. Expect 422."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

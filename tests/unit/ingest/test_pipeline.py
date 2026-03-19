@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unittest.mock
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,11 +14,14 @@ from opiko.ingest.db.pg_models import (
     DocumentStatus,
     FileType,
     JobStatus,
+    SourceType,
 )
 from opiko.ingest.models import (
     Chunk,
+    ChunkingConfig,
     Document,
     IngestJob,
+    SourceProfile,
 )
 from opiko.ingest.pipeline import IngestPipeline
 from opiko.shared.config import OpiKoSettings
@@ -181,7 +185,7 @@ class TestIngestPipeline:
         drepo.update_status = AsyncMock()
 
         coord = AsyncMock()
-        coord.write_document = AsyncMock()
+        coord.ingest_document = AsyncMock()
 
         pipeline, _deps = _build_pipeline(
             registry=reg,
@@ -192,7 +196,7 @@ class TestIngestPipeline:
 
         report = await pipeline.run(str(f))
 
-        coord.write_document.assert_awaited_once()
+        coord.ingest_document.assert_awaited_once()
         drepo.update_status.assert_awaited_once()
         assert report.job.status == JobStatus.completed
 
@@ -226,7 +230,7 @@ class TestIngestPipeline:
 
         await pipeline.run(str(f))
 
-        coord.write_document.assert_not_awaited()
+        coord.ingest_document.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_error_continues_pipeline(
@@ -264,7 +268,7 @@ class TestIngestPipeline:
         drepo.update_status = AsyncMock()
 
         coord = AsyncMock()
-        coord.write_document = AsyncMock()
+        coord.ingest_document = AsyncMock()
 
         pipeline, deps = _build_pipeline(
             registry=reg,
@@ -276,7 +280,7 @@ class TestIngestPipeline:
         await pipeline.run(str(tmp_path))
 
         # Good file was processed
-        coord.write_document.assert_awaited_once()
+        coord.ingest_document.assert_awaited_once()
         # Error was recorded
         deps["job_repo"].record_error.assert_awaited_once()
 
@@ -341,3 +345,176 @@ class TestIngestPipeline:
         calls = jrepo.update_stats.call_args_list
         final_call = calls[-1]
         assert final_call.kwargs.get("status") == JobStatus.partial
+
+
+class TestProfileChunking:
+    @pytest.mark.asyncio
+    async def test_profile_chunking_config_used(
+        self, tmp_path: Path,
+    ) -> None:
+        """When a profile is provided, its chunking config is used."""
+        f = tmp_path / "test.md"
+        f.write_text("content")
+
+        doc = _make_document(str(f))
+        chunks = [_make_chunk(doc.id)]
+
+        loader = AsyncMock()
+        loader.load = AsyncMock(return_value=doc)
+
+        reg = MagicMock()
+        reg.get_loader = MagicMock(return_value=loader)
+        reg.supports = MagicMock(return_value=True)
+
+        default_chunker = AsyncMock()
+        default_chunker.chunk = AsyncMock(return_value=chunks)
+
+        drepo = AsyncMock()
+        drepo.get_by_hash = AsyncMock(return_value=None)
+        drepo.update_status = AsyncMock()
+
+        coord = AsyncMock()
+        coord.ingest_document = AsyncMock()
+
+        pipeline, _ = _build_pipeline(
+            registry=reg,
+            chunker=default_chunker,
+            coordinator=coord,
+            doc_repo=drepo,
+        )
+
+        profile = SourceProfile(
+            name="custom",
+            chunking=ChunkingConfig(
+                strategy="recursive",
+                chunk_size=256,
+                chunk_overlap=25,
+            ),
+        )
+
+        with unittest.mock.patch(
+            "opiko.ingest.chunking.factory.get_chunker",
+        ) as mock_factory:
+            profile_chunker = AsyncMock()
+            profile_chunker.chunk = AsyncMock(return_value=chunks)
+            mock_factory.return_value = profile_chunker
+
+            await pipeline.run(str(f), profile=profile)
+
+            mock_factory.assert_called_once_with(
+                config=profile.chunking,
+            )
+            profile_chunker.chunk.assert_awaited_once()
+            default_chunker.chunk.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_no_profile_uses_default_chunker(
+        self, tmp_path: Path,
+    ) -> None:
+        """Without a profile, the default chunker is used."""
+        f = tmp_path / "test.md"
+        f.write_text("content")
+
+        doc = _make_document(str(f))
+        chunks = [_make_chunk(doc.id)]
+
+        loader = AsyncMock()
+        loader.load = AsyncMock(return_value=doc)
+
+        reg = MagicMock()
+        reg.get_loader = MagicMock(return_value=loader)
+        reg.supports = MagicMock(return_value=True)
+
+        default_chunker = AsyncMock()
+        default_chunker.chunk = AsyncMock(return_value=chunks)
+
+        drepo = AsyncMock()
+        drepo.get_by_hash = AsyncMock(return_value=None)
+        drepo.update_status = AsyncMock()
+
+        coord = AsyncMock()
+        coord.ingest_document = AsyncMock()
+
+        pipeline, _ = _build_pipeline(
+            registry=reg,
+            chunker=default_chunker,
+            coordinator=coord,
+            doc_repo=drepo,
+        )
+
+        await pipeline.run(str(f))
+
+        default_chunker.chunk.assert_awaited_once()
+
+
+class TestSourceTypeDetection:
+    def test_auto_detect_path(self) -> None:
+        assert IngestPipeline._detect_source_type("/data/file.pdf") == SourceType.path
+
+    def test_auto_detect_url(self) -> None:
+        assert (
+            IngestPipeline._detect_source_type("https://example.com/doc.pdf")
+            == SourceType.url
+        )
+
+    def test_auto_detect_http(self) -> None:
+        assert (
+            IngestPipeline._detect_source_type("http://example.com/doc.pdf")
+            == SourceType.url
+        )
+
+    def test_auto_detect_s3(self) -> None:
+        assert (
+            IngestPipeline._detect_source_type("s3://bucket/key.pdf")
+            == SourceType.s3
+        )
+
+
+class TestUploadMetadata:
+    @pytest.mark.asyncio
+    async def test_upload_metadata_propagated(
+        self, tmp_path: Path,
+    ) -> None:
+        f = tmp_path / "test.pdf"
+        f.write_text("content")
+
+        doc = _make_document(str(f))
+        chunks = [_make_chunk(doc.id)]
+
+        loader = AsyncMock()
+        loader.load = AsyncMock(return_value=doc)
+
+        reg = MagicMock()
+        reg.get_loader = MagicMock(return_value=loader)
+        reg.supports = MagicMock(return_value=True)
+
+        chk = AsyncMock()
+        chk.chunk = AsyncMock(return_value=chunks)
+
+        drepo = AsyncMock()
+        drepo.get_by_hash = AsyncMock(return_value=None)
+        drepo.update_status = AsyncMock()
+
+        coord = AsyncMock()
+        coord.ingest_document = AsyncMock()
+
+        pipeline, _ = _build_pipeline(
+            registry=reg,
+            chunker=chk,
+            coordinator=coord,
+            doc_repo=drepo,
+        )
+
+        await pipeline.run(
+            str(f),
+            source_type=SourceType.upload,
+            original_filename="uploaded.pdf",
+            file_size_bytes=12345,
+        )
+
+        # Verify the document passed to coordinator has upload metadata
+        call_args = coord.ingest_document.call_args
+        ingested_doc = call_args.args[0]
+        assert ingested_doc.source_type == SourceType.upload
+        assert ingested_doc.original_filename == "uploaded.pdf"
+        assert ingested_doc.file_size_bytes == 12345

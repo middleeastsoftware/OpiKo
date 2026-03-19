@@ -44,11 +44,11 @@ def pipeline_deps(pg_session_factory, mongo_db, settings):  # type: ignore[no-un
     vector_store = AsyncMock()
 
     coordinator = StoreCoordinator(
-        session_factory=pg_session_factory,
-        doc_repo=doc_repo,
-        chunk_repo=chunk_repo,
-        metadata_repo=metadata_repo,
-        enrichment_repo=enrichment_repo,
+        pg_document_repo=doc_repo,
+        pg_chunk_repo=chunk_repo,
+        pg_job_repo=job_repo,
+        mongo_metadata_repo=metadata_repo,
+        mongo_enrichment_repo=enrichment_repo,
         vector_store=vector_store,
         settings=settings,
     )

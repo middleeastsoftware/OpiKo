@@ -1,0 +1,21 @@
+Retrieval-Augmented Generation (RAG) is a technique that combines information retrieval with text generation.
+
+In a RAG system, when a user submits a query, the system first retrieves relevant documents or passages from a knowledge base. These retrieved contexts are then provided to a large language model (LLM) along with the original query, enabling the model to generate responses grounded in factual information.
+
+Key components of a RAG pipeline include:
+
+1. Document Ingestion: Raw documents are loaded, chunked into manageable pieces, and stored with their embeddings in a vector database.
+
+2. Query Processing: User queries are transformed and expanded to improve retrieval quality.
+
+3. Retrieval: The system searches the vector store using semantic similarity to find the most relevant chunks.
+
+4. Response Generation: The LLM synthesizes a coherent answer using the retrieved context and the original query.
+
+RAG systems offer several advantages over pure LLM approaches:
+- Reduced hallucination through grounding in source material
+- Up-to-date information without model retraining
+- Source attribution and traceability
+- Domain-specific knowledge integration
+
+OpiKo implements a modular RAG architecture with separate stages for ingestion, retrieval, and generation, each backed by configurable providers and a tri-store persistence layer.

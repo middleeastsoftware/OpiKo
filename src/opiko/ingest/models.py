@@ -15,6 +15,7 @@ from opiko.ingest.db.pg_models import (
     ErrorStep,
     FileType,
     JobStatus,
+    SourceType,
 )
 
 
@@ -31,7 +32,11 @@ class Document(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     status: DocumentStatus = DocumentStatus.pending
     total_chunks: int | None = None
+    collection: str = "default"
     profile: str | None = None
+    source_type: SourceType | None = None
+    original_filename: str | None = None
+    file_size_bytes: int | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -60,6 +65,22 @@ class EmbeddedChunk(Chunk):
 
     embedding: list[float]
     embedding_model: str
+    collection: str = "default"
+
+
+class EnrichmentResult(BaseModel):
+    """Result of enriching a single chunk."""
+
+    model_config = ConfigDict(frozen=True)
+
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    summary: str | None = None
+    entities: list[str] | None = None
+    keywords: list[str] | None = None
+    enrichment_versions: dict[str, dict[str, str]] = Field(
+        default_factory=dict,
+    )
 
 
 class IngestJob(BaseModel):
@@ -69,6 +90,7 @@ class IngestJob(BaseModel):
 
     id: uuid.UUID
     status: JobStatus = JobStatus.running
+    collection: str | None = None
     profile: str | None = None
     total_docs: int = Field(ge=0, default=0)
     succeeded: int = Field(ge=0, default=0)
@@ -164,6 +186,7 @@ __all__ = [
     "EmbeddedChunk",
     "EmbeddingStatus",
     "EnrichmentConfig",
+    "EnrichmentResult",
     "EnrichmentStatus",
     "ErrorStep",
     "FileType",
@@ -173,4 +196,5 @@ __all__ = [
     "JobStatus",
     "SourceConfig",
     "SourceProfile",
+    "SourceType",
 ]

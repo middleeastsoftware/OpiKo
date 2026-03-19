@@ -89,6 +89,7 @@ class BaseVectorStore(abc.ABC):
         collection_name: str,
         top_k: int = 10,
         filters: dict[str, Any] | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         """Search for similar vectors in a collection.
 
@@ -97,6 +98,7 @@ class BaseVectorStore(abc.ABC):
             collection_name: Collection to search in.
             top_k: Maximum number of results to return.
             filters: Optional metadata filters to narrow results.
+            score_threshold: Minimum similarity score to include.
 
         Returns:
             List of result dicts with chunk_id, document_id, score, and payload.
@@ -139,6 +141,7 @@ class QdrantVectorStore(BaseVectorStore):
                         "chunk_index": chunk.chunk_index,
                         "content_hash": chunk.content_hash,
                         "embedding_model": chunk.embedding_model,
+                        "collection": chunk.collection,
                     },
                 )
                 for chunk in chunks
@@ -157,12 +160,40 @@ class QdrantVectorStore(BaseVectorStore):
         collection_name: str,
         top_k: int = 10,
         filters: dict[str, Any] | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         try:
+            must_conditions: list[models.FieldCondition] = []
+            if filters and "document_ids" in filters:
+                must_conditions.append(
+                    models.FieldCondition(
+                        key="document_id",
+                        match=models.MatchAny(
+                            any=filters["document_ids"],
+                        ),
+                    )
+                )
+            if filters and "collection" in filters:
+                must_conditions.append(
+                    models.FieldCondition(
+                        key="collection",
+                        match=models.MatchValue(
+                            value=filters["collection"],
+                        ),
+                    )
+                )
+            query_filter = (
+                models.Filter(must=must_conditions)
+                if must_conditions
+                else None
+            )
+
             results = await self._client.query_points(
                 collection_name=collection_name,
                 query=vector,
                 limit=top_k,
+                query_filter=query_filter,
+                score_threshold=score_threshold,
             )
             return [
                 {

@@ -16,8 +16,9 @@ class OpenAIEmbedder(BaseEmbedder):
         api_key: str,
         model: str = "text-embedding-3-small",
         dims: int = 1536,
+        base_url: str | None = None,
     ) -> None:
-        self._client = AsyncOpenAI(api_key=api_key)
+        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self._model = model
         self._dims = dims
 
@@ -30,7 +31,8 @@ class OpenAIEmbedder(BaseEmbedder):
         return self._dims
 
     async def embed(
-        self, texts: list[str],
+        self,
+        texts: list[str],
     ) -> list[list[float]]:
         try:
             resp = await self._client.embeddings.create(

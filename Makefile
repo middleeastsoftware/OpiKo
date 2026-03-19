@@ -1,4 +1,4 @@
-.PHONY: dev test lint typecheck docker-up docker-down migrate migrate-create health validate reset
+.PHONY: dev test test-cov lint lint-fix typecheck docker-up docker-down migrate migrate-create health validate reset serve pre-commit
 
 dev:
 	uv sync
@@ -34,3 +34,16 @@ validate:
 
 reset:
 	uv run opiko ingest reset --confirm
+
+serve:
+	uv run opiko serve
+
+test-cov:
+	uv run pytest --cov=src/opiko --cov-report=html --cov-report=term-missing
+	@echo "Coverage report: open htmlcov/index.html"
+
+lint-fix:
+	uv run ruff check --fix src/ tests/
+	uv run ruff format src/ tests/
+
+pre-commit: lint typecheck test

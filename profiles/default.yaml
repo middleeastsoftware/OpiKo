@@ -1,10 +1,10 @@
 name: default
 description: Default ingestion profile
 chunking:
-  strategy: recursive
+  strategy: semantic
   chunk_size: 512
   chunk_overlap: 50
 enrichment:
-  summary_enabled: false
-  entities_enabled: false
-  keywords_enabled: false
+  summary_enabled: true
+  entities_enabled: true
+  keywords_enabled: true

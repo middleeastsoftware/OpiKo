@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from cryptography.fernet import Fernet
 
-from opiko.ingest.repositories.pg_credential import PgCredentialRepo
+from opiko.ingest.repositories.pg_credential import CredentialRecord, PgCredentialRepo
 
 
 class TestEncryptionRoundtrip:
@@ -42,3 +42,25 @@ class TestEncryptionRoundtrip:
 
         encrypted = repo._encrypt("")
         assert repo._decrypt(encrypted) == ""
+
+
+class TestCredentialRecord:
+    def test_basic_instantiation(self) -> None:
+        record = CredentialRecord(api_key="sk-test")
+        assert record.api_key == "sk-test"
+        assert record.base_url is None
+
+    def test_with_base_url(self) -> None:
+        record = CredentialRecord(
+            api_key="sk-test", base_url="https://proxy.example.com/v1",
+        )
+        assert record.api_key == "sk-test"
+        assert record.base_url == "https://proxy.example.com/v1"
+
+    def test_frozen(self) -> None:
+        record = CredentialRecord(api_key="sk-test")
+        try:
+            record.api_key = "changed"  # type: ignore[misc]
+            assert False, "Should have raised"  # noqa: B011
+        except AttributeError:
+            pass

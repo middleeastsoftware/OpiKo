@@ -71,3 +71,24 @@ def test_invalid_yaml_raises(tmp_path: Path) -> None:
     (tmp_path / "bad.yaml").write_text(yaml.dump(bad))
     with pytest.raises(ValueError):
         load_profile("bad", profiles_dir=tmp_path)
+
+
+def test_load_full_example_profile() -> None:
+    """full_example.yaml loads correctly with all fields populated."""
+    profile = load_profile("full_example", profiles_dir="profiles")
+    assert profile is not None
+    assert profile.name == "full_example"
+    assert profile.description != ""
+    # Chunking
+    assert profile.chunking.strategy == "recursive"
+    assert profile.chunking.chunk_size == 512
+    assert profile.chunking.chunk_overlap == 50
+    # Enrichment
+    assert profile.enrichment.summary_enabled is False
+    assert profile.enrichment.entities_enabled is False
+    assert profile.enrichment.keywords_enabled is False
+    # Sources
+    assert len(profile.sources) == 2
+    assert profile.sources[0].type == "path"
+    assert profile.sources[1].type == "s3"
+    assert profile.sources[1].bucket == "my-bucket"

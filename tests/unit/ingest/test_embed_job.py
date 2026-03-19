@@ -10,9 +10,9 @@ import pytest
 from tenacity import wait_none
 
 from opiko.ingest.db.pg_models import EmbeddingStatus
-from opiko.ingest.jobs.embed_job import EmbedJob, _collection_name
+from opiko.ingest.jobs.embed_job import EmbedJob
 from opiko.ingest.models import Chunk
-from opiko.shared.config import OpiKoSettings
+from opiko.shared.config import OpiKoSettings, qdrant_collection_name
 
 
 def _make_chunk(idx: int = 0) -> Chunk:
@@ -50,17 +50,17 @@ def _make_embedder(
 
 class TestCollectionName:
     def test_simple(self) -> None:
-        assert _collection_name("my-model") == "opiko_my-model"
+        assert qdrant_collection_name("my-model") == "opiko_my-model"
 
     def test_slashes_replaced(self) -> None:
         assert (
-            _collection_name("org/model-v2")
+            qdrant_collection_name("org/model-v2")
             == "opiko_org_model-v2"
         )
 
     def test_spaces_replaced(self) -> None:
         assert (
-            _collection_name("my model")
+            qdrant_collection_name("my model")
             == "opiko_my_model"
         )
 

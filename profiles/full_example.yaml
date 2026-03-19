@@ -1,0 +1,31 @@
+# ─── OpiKo Source Profile ───────────────────────────────────────────
+# Profiles define per-source customized ingest settings.
+# Usage:
+#   CLI:  opiko ingest run --source ./docs --profile full_example
+#   API:  POST /ingest/run {"source": "...", "profile": "full_example"}
+
+name: full_example
+description: Comprehensive reference file showing all profile parameters
+
+# ─── Chunking ───────────────────────────────────────────────────────
+# Controls how documents are split into chunks.
+chunking:
+  strategy: recursive       # recursive | semantic
+  chunk_size: 512           # Target token count per chunk (>0)
+  chunk_overlap: 50         # Overlap between consecutive chunks (< chunk_size)
+
+# ─── Enrichment ─────────────────────────────────────────────────────
+# Enrichment steps to apply to chunks.
+enrichment:
+  summary_enabled: false    # Generate chunk summaries via LLM
+  entities_enabled: false   # Run entity extraction (NER)
+  keywords_enabled: false   # Run keyword extraction
+
+# ─── Sources (optional) ────────────────────────────────────────────
+# Source definitions associated with this profile.
+sources:
+  - type: path              # path | url | s3
+    path: /data/documents
+  - type: s3
+    bucket: my-bucket
+    prefix: documents/

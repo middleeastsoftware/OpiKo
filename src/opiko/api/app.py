@@ -1,0 +1,204 @@
+"""FastAPI application factory with lifespan management."""
+
+from __future__ import annotations
+
+import uuid as _uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from starlette.middleware.cors import CORSMiddleware
+
+from opiko.ingest.db.connections import ConnectionManager
+from opiko.shared.config import get_settings
+from opiko.shared.exceptions import (
+    EvaluateError,
+    RetrieveError,
+    StoreError,
+    UploadError,
+)
+
+DESCRIPTION_MD = """\
+**OpiKo** is a modular RAG (Retrieval-Augmented Generation) system for document
+ingestion, enrichment, and semantic search.
+
+## Architecture
+
+OpiKo uses a **tri-store architecture**:
+
+| Store | Role |
+|-------|------|
+| **PostgreSQL** | Source of truth — documents, chunks, jobs, transactional data |
+| **MongoDB** | Flexible metadata and enrichment data (summaries, entities, keywords) |
+| **Qdrant** | Vector embeddings for semantic similarity search |
+
+## Collections
+
+Documents are organized into **logical collections** (default: `"default"`).
+Collections scope ingestion, deduplication, and search:
+
+* Ingest with `collection` to group documents
+* Search with `collection` to scope results; omit for cross-collection search
+* Qdrant isolation is via payload filtering — one physical collection
+  per embedding model
+
+## API Sections
+
+* **Health** — connectivity checks for all storage backends
+* **Ingest** — document ingestion pipeline: discover, load, chunk, embed, enrich
+* **Retrieve** — semantic search with collection-scoped filtering,
+  result hydration, and search history
+* **Evaluate** — RAG response quality assessment via RAGAS metrics,
+  citation accuracy, and intelligent feedback routing
+* **Credentials** — encrypted API key management for embedding and enrichment providers
+* **Settings** — read-only application configuration and provider status overview
+"""
+
+TAG_METADATA = [
+    {
+        "name": "health",
+        "description": "Storage backend connectivity and readiness checks.",
+    },
+    {
+        "name": "ingest",
+        "description": (
+            "Document ingestion pipeline — load, chunk, store, embed, "
+            "and enrich documents from local files or URLs."
+        ),
+    },
+    {
+        "name": "retrieve",
+        "description": (
+            "Semantic search — query vector embeddings, filter results, "
+            "hydrate with metadata and enrichments, and browse search history."
+        ),
+    },
+    {
+        "name": "evaluate",
+        "description": (
+            "RAG response quality evaluation — RAGAS metrics, "
+            "citation accuracy, feedback routing, and evaluation history."
+        ),
+    },
+    {
+        "name": "credentials",
+        "description": "Manage encrypted API credentials for providers.",
+    },
+    {
+        "name": "settings",
+        "description": "View application configuration and provider status.",
+    },
+]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    settings = get_settings()
+    conn = ConnectionManager(settings)
+    await conn.initialize()
+    app.state.connections = conn
+    app.state.settings = settings
+    yield
+    await conn.close()
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    app = FastAPI(
+        title="OpiKo API",
+        version="0.1.0",
+        summary=(
+            "Modular RAG system for document ingestion, "
+            "enrichment, and semantic search."
+        ),
+        description=DESCRIPTION_MD,
+        contact={"name": "OpiKo", "email": "berk.kirik@outlook.com"},
+        license_info={"name": "MIT"},
+        openapi_tags=TAG_METADATA,
+        lifespan=lifespan,
+    )
+
+    # -- Middleware --
+
+    @app.middleware("http")
+    async def add_request_id(request, call_next):  # type: ignore[no-untyped-def]
+        request_id = request.headers.get("X-Request-ID") or str(_uuid.uuid4())
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # -- Global exception handlers --
+
+    @app.exception_handler(RetrieveError)
+    async def retrieve_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": str(exc),
+                "error_code": "RETRIEVE_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
+    @app.exception_handler(StoreError)
+    async def store_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": str(exc),
+                "error_code": "STORE_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
+    @app.exception_handler(EvaluateError)
+    async def evaluate_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": str(exc),
+                "error_code": "EVALUATE_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
+    @app.exception_handler(UploadError)
+    async def upload_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": str(exc),
+                "error_code": "UPLOAD_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
+    # -- Routers --
+
+    from opiko.api.routers import (
+        credentials,
+        evaluate,
+        health,
+        ingest,
+        retrieve,
+        settings,
+    )
+
+    app.include_router(health.router, tags=["health"])
+    app.include_router(ingest.router, prefix="/ingest", tags=["ingest"])
+    app.include_router(retrieve.router, prefix="/retrieve", tags=["retrieve"])
+    app.include_router(evaluate.router, prefix="/evaluate", tags=["evaluate"])
+    app.include_router(credentials.router, prefix="/credentials", tags=["credentials"])
+    app.include_router(settings.router, prefix="/settings", tags=["settings"])
+
+    return app

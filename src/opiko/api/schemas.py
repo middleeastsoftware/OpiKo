@@ -1,0 +1,591 @@
+"""API request/response Pydantic models with OpenAPI documentation."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from opiko.ingest.db.pg_models import (
+    DocumentStatus,
+    EmbeddingStatus,
+    EnrichmentStatus,
+    ErrorStep,
+    FileType,
+    JobStatus,
+    SourceType,
+)
+
+# ---------------------------------------------------------------------------
+# Shared
+# ---------------------------------------------------------------------------
+
+
+class ErrorResponse(BaseModel):
+    """Standard error response body."""
+
+    detail: str = Field(description="Human-readable error message.")
+    error_code: str | None = Field(None, description="Machine-readable error code.")
+    request_id: str | None = Field(None, description="Request correlation ID.")
+
+
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
+
+
+class StoreHealthSchema(BaseModel):
+    """Health status of a single storage backend."""
+
+    name: str = Field(description="Store identifier.", examples=["postgresql"])
+    healthy: bool = Field(description="Whether the store is reachable.")
+    latency_ms: float = Field(
+        ge=0,
+        description="Round-trip check latency in milliseconds.",
+    )
+    error: str | None = Field(
+        None,
+        description="Error message if unhealthy.",
+    )
+
+
+class HealthResponse(BaseModel):
+    """Aggregated health status across all storage backends."""
+
+    stores: list[StoreHealthSchema] = Field(
+        description="Per-store health results.",
+    )
+    overall_healthy: bool = Field(
+        description="True only if every store is healthy.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Ingest — Requests
+# ---------------------------------------------------------------------------
+
+
+class IngestRunRequest(BaseModel):
+    """Request body for running the ingest pipeline."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "source": "/data/documents",
+                    "collection": "legal_docs",
+                    "profile": "legal_docs",
+                },
+                {"source": "https://example.com/paper.pdf"},
+            ],
+        },
+    )
+
+    source: str = Field(
+        description="File path or URL to ingest.",
+        examples=["/data/documents", "https://example.com/paper.pdf"],
+    )
+    collection: str = Field(
+        "default",
+        description="Logical collection to ingest into.",
+        examples=["default", "legal_docs"],
+    )
+    profile: str | None = Field(
+        None,
+        description="Named source profile for custom chunking/enrichment settings.",
+        examples=["legal_docs", "web_content"],
+    )
+
+
+class EnrichRequest(BaseModel):
+    """Request body for running enrichment jobs."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"type": "summary", "force": False},
+                {"force": True},
+            ],
+        },
+    )
+
+    type: str | None = Field(
+        None,
+        description=(
+            "Enrichment type to run. If omitted, all configured enrichers run. "
+            "Values: summary, entities, keywords."
+        ),
+        examples=["summary", "entities", "keywords"],
+    )
+    force: bool = Field(
+        False,
+        description="Re-enrich chunks that were already enriched.",
+    )
+
+
+class ResetRequest(BaseModel):
+    """Request body for resetting all stores."""
+
+    confirm: bool = Field(
+        description="Must be true to proceed. Safety guard against accidental resets.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Ingest — Responses
+# ---------------------------------------------------------------------------
+
+
+class IngestErrorSchema(BaseModel):
+    """An error recorded during an ingest pipeline run."""
+
+    id: uuid.UUID = Field(description="Unique error identifier.")
+    job_id: uuid.UUID = Field(description="Parent job identifier.")
+    document_id: uuid.UUID | None = Field(
+        None,
+        description="Document that caused the error, if applicable.",
+    )
+    error_type: str = Field(
+        description="Exception class name.",
+        examples=["FileNotFoundError", "ChunkingError"],
+    )
+    message: str = Field(description="Human-readable error description.")
+    traceback: str | None = Field(None, description="Full Python traceback.")
+    step: ErrorStep = Field(description="Pipeline step where the error occurred.")
+    created_at: datetime = Field(description="When the error was recorded.")
+
+
+class JobSummary(BaseModel):
+    """Compact ingest job representation for list endpoints."""
+
+    id: uuid.UUID = Field(description="Unique job identifier.")
+    status: JobStatus = Field(description="Current job status.")
+    collection: str | None = Field(None, description="Logical collection, if any.")
+    profile: str | None = Field(None, description="Source profile used, if any.")
+    total_docs: int = Field(ge=0, description="Total documents processed.")
+    succeeded: int = Field(ge=0, description="Documents ingested successfully.")
+    failed: int = Field(ge=0, description="Documents that failed.")
+    skipped: int = Field(ge=0, description="Documents skipped (already up-to-date).")
+    started_at: datetime = Field(description="Job start time.")
+    completed_at: datetime | None = Field(None, description="Job completion time.")
+    duration_seconds: float | None = Field(
+        None,
+        description="Total job duration in seconds.",
+    )
+
+
+class JobDetail(BaseModel):
+    """Full ingest job with associated errors."""
+
+    job: JobSummary = Field(description="Job summary.")
+    errors: list[IngestErrorSchema] = Field(
+        description="Errors recorded during this job.",
+    )
+
+
+class IngestReportResponse(BaseModel):
+    """Pipeline run result returned from POST /ingest/run."""
+
+    job: JobSummary = Field(description="Job summary.")
+    errors: list[IngestErrorSchema] = Field(
+        description="Errors encountered during ingestion.",
+    )
+
+
+class RetryResponse(BaseModel):
+    """Response from retrying failed documents."""
+
+    message: str = Field(
+        description="Summary of the retry operation.",
+        examples=["Retried 3 source(s)"],
+    )
+    reports: list[IngestReportResponse] = Field(
+        description="Per-source ingest reports from retried documents.",
+    )
+
+
+class ResetResponse(BaseModel):
+    """Response from resetting all stores."""
+
+    message: str = Field(
+        description="Confirmation message.",
+        examples=["Reset complete"],
+    )
+    qdrant_collections_deleted: int = Field(
+        ge=0,
+        description="Number of Qdrant collections deleted.",
+    )
+
+
+class CountResponse(BaseModel):
+    """Simple count result from embed/enrich operations."""
+
+    count: int = Field(description="Number of items processed.")
+
+
+class UploadResponse(BaseModel):
+    """Response from a single file upload."""
+
+    report: IngestReportResponse
+    original_filename: str = Field(description="Original uploaded filename.")
+    file_size_bytes: int = Field(description="Size of the uploaded file in bytes.")
+
+
+class BatchUploadResponse(BaseModel):
+    """Response from batch file upload."""
+
+    total_files: int = Field(description="Total files submitted.")
+    succeeded: int = Field(description="Files ingested successfully.")
+    failed: int = Field(description="Files that failed to ingest.")
+    results: list[UploadResponse] = Field(description="Per-file upload results.")
+
+
+class DocumentSummary(BaseModel):
+    """Compact document representation for list endpoints."""
+
+    id: uuid.UUID = Field(description="Unique document identifier.")
+    source: str = Field(
+        description="Original file path or URL.",
+        examples=["/data/docs/report.pdf"],
+    )
+    content: str = Field(description="Raw document text content.")
+    file_type: FileType = Field(description="Detected file format.")
+    content_hash: str = Field(
+        min_length=64,
+        max_length=64,
+        description="SHA-256 hash of the document content.",
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Arbitrary key-value metadata.",
+    )
+    status: DocumentStatus = Field(description="Document lifecycle status.")
+    total_chunks: int | None = Field(
+        None,
+        description="Number of chunks produced.",
+    )
+    collection: str = Field(
+        "default",
+        description="Logical collection this document belongs to.",
+    )
+    profile: str | None = Field(
+        None,
+        description="Source profile used during ingestion.",
+    )
+    source_type: SourceType | None = Field(
+        None,
+        description="How the document was provided (path, upload, url, s3).",
+    )
+    original_filename: str | None = Field(
+        None,
+        description="Original filename for uploaded files.",
+    )
+    file_size_bytes: int | None = Field(
+        None,
+        description="File size in bytes.",
+    )
+    created_at: datetime = Field(description="When the document was first ingested.")
+    updated_at: datetime = Field(description="When the document was last updated.")
+
+
+class ChunkSummary(BaseModel):
+    """Compact chunk representation."""
+
+    id: uuid.UUID = Field(description="Unique chunk identifier.")
+    document_id: uuid.UUID = Field(description="Parent document identifier.")
+    content: str = Field(description="Chunk text content.")
+    chunk_index: int = Field(ge=0, description="Position within the document.")
+    total_chunks: int = Field(ge=0, description="Total chunks in the document.")
+    content_hash: str = Field(
+        min_length=64,
+        max_length=64,
+        description="SHA-256 hash of the chunk content.",
+    )
+    section_title: str | None = Field(
+        None,
+        description="Detected section heading, if any.",
+    )
+    page_number: int | None = Field(None, description="Source page number, if known.")
+    parent_id: uuid.UUID | None = Field(
+        None,
+        description="Parent chunk ID for hierarchical chunking.",
+    )
+    embedding_status: EmbeddingStatus = Field(
+        description="Current embedding processing status.",
+    )
+    enrichment_status: EnrichmentStatus = Field(
+        description="Current enrichment processing status.",
+    )
+    created_at: datetime = Field(description="When the chunk was created.")
+
+
+class DocumentDetail(BaseModel):
+    """Full document with its chunks."""
+
+    document: DocumentSummary = Field(description="Document metadata.")
+    chunks: list[ChunkSummary] = Field(
+        description="All chunks belonging to this document.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Retrieve — Requests
+# ---------------------------------------------------------------------------
+
+
+class SearchFiltersSchema(BaseModel):
+    """Filters to narrow vector search results."""
+
+    source: str | None = Field(
+        None,
+        description="Filter by document source path prefix.",
+        examples=["/data/docs"],
+    )
+    file_type: str | None = Field(
+        None,
+        description="Filter by file type.",
+        examples=["pdf", "markdown"],
+    )
+    date_from: datetime | None = Field(
+        None,
+        description="Include documents created on or after this date.",
+    )
+    date_to: datetime | None = Field(
+        None,
+        description="Include documents created on or before this date.",
+    )
+    custom_tags: list[str] | None = Field(
+        None,
+        description="Filter by custom metadata tags.",
+        examples=[["legal", "contract"]],
+    )
+    metadata: dict[str, Any] | None = Field(
+        None,
+        description="Arbitrary key-value metadata filters.",
+    )
+
+
+class SearchRequest(BaseModel):
+    """Request body for semantic search."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "query": "What are the key findings?",
+                    "top_k": 5,
+                    "score_threshold": 0.3,
+                },
+            ],
+        },
+    )
+
+    query: str = Field(
+        description="Natural language search query.",
+        min_length=1,
+        max_length=10_000,
+        examples=["What are the key findings?"],
+    )
+    top_k: int | None = Field(
+        None,
+        ge=1,
+        le=100,
+        description="Maximum number of results to return.",
+    )
+    score_threshold: float | None = Field(
+        None,
+        ge=0.0,
+        le=1.0,
+        description="Minimum similarity score (0-1) to include a result.",
+    )
+    collection: str | None = Field(
+        None,
+        description="Logical collection to search. Omit for all.",
+    )
+    filters: SearchFiltersSchema | None = Field(
+        None,
+        description="Optional filters to narrow results.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Retrieve — Responses
+# ---------------------------------------------------------------------------
+
+
+class SearchResultItem(BaseModel):
+    """A single search result with score, content, and enrichments."""
+
+    chunk_id: uuid.UUID = Field(description="Chunk identifier.")
+    document_id: uuid.UUID = Field(description="Parent document identifier.")
+    score: float = Field(description="Similarity score (0-1, higher is better).")
+    content: str = Field(description="Chunk text content.")
+    chunk_index: int = Field(description="Position within the parent document.")
+    section_title: str | None = Field(
+        None,
+        description="Detected section heading.",
+    )
+    page_number: int | None = Field(None, description="Source page number.")
+    source: str = Field(description="Document source path or URL.")
+    file_type: str = Field(description="Document file format.")
+    summary: str | None = Field(None, description="LLM-generated chunk summary.")
+    entities: list[str] | None = Field(
+        None,
+        description="Extracted named entities.",
+    )
+    keywords: list[str] | None = Field(None, description="Extracted keywords.")
+
+
+class SearchResultResponse(BaseModel):
+    """Full response from a search operation."""
+
+    query_id: uuid.UUID = Field(description="Unique identifier for this search.")
+    query_text: str = Field(description="The original query text.")
+    results: list[SearchResultItem] = Field(description="Ranked search results.")
+    total_results: int = Field(description="Number of results returned.")
+    latency_ms: float = Field(description="End-to-end search latency in milliseconds.")
+    collection: str = Field(description="Collection searched, or 'all'.")
+    top_k: int = Field(description="Maximum results requested.")
+    score_threshold: float = Field(description="Minimum score threshold applied.")
+
+
+class SearchLogSummary(BaseModel):
+    """Compact search log entry for list endpoints."""
+
+    query_id: str = Field(description="Unique search identifier.")
+    query_text: str = Field(description="The search query text.")
+    strategy: str = Field(
+        description="Search strategy used.",
+        examples=["dense", "hybrid"],
+    )
+    collection: str = Field(description="Qdrant collection searched.")
+    results_count: int = Field(description="Number of results returned.")
+    latency_ms: float = Field(description="Search latency in milliseconds.")
+    created_at: str | None = Field(None, description="When the search was executed.")
+
+
+class SearchLogDetail(BaseModel):
+    """Full search log entry with chunk IDs and scores."""
+
+    query_id: str = Field(description="Unique search identifier.")
+    query_text: str = Field(description="The search query text.")
+    strategy: str = Field(description="Search strategy used.")
+    collection: str = Field(description="Qdrant collection searched.")
+    top_k: int = Field(description="Maximum results requested.")
+    score_threshold: float = Field(description="Minimum score threshold applied.")
+    results_count: int = Field(description="Number of results returned.")
+    result_chunk_ids: list[str] = Field(
+        description="Chunk IDs of returned results.",
+    )
+    result_scores: list[float] = Field(
+        description="Similarity scores of returned results.",
+    )
+    latency_ms: float = Field(description="Search latency in milliseconds.")
+    filters_applied: dict[str, Any] | None = Field(
+        None,
+        description="Filters that were applied to the search.",
+    )
+    created_at: str | None = Field(None, description="When the search was executed.")
+
+
+# ---------------------------------------------------------------------------
+# Credentials
+# ---------------------------------------------------------------------------
+
+
+class CredentialStoreRequest(BaseModel):
+    """Request body to store an encrypted credential."""
+
+    provider: str = Field(
+        description="Provider name.",
+        examples=["openai", "cohere", "anthropic"],
+    )
+    name: str = Field(
+        description="Credential label.",
+        examples=["default", "prod-key"],
+    )
+    value: str = Field(
+        min_length=1,
+        description="Raw API key value.",
+    )
+    base_url: str | None = Field(
+        None,
+        description="Custom base URL for the provider API. NULL uses provider default.",
+        examples=["https://my-proxy.example.com/v1"],
+    )
+
+
+class CredentialMetadata(BaseModel):
+    """Credential metadata (no decrypted value)."""
+
+    id: str = Field(description="Unique credential identifier.")
+    provider: str = Field(description="Provider name.")
+    name: str = Field(description="Credential label.")
+    is_active: bool = Field(description="Whether the credential is active.")
+    base_url: str | None = Field(
+        None, description="Custom base URL, or null for provider default."
+    )
+    created_at: datetime = Field(description="When the credential was created.")
+    last_accessed_at: datetime | None = Field(
+        None, description="Last time the credential was decrypted."
+    )
+
+
+class CredentialValidateRequest(BaseModel):
+    """Request body to validate a provider credential."""
+
+    provider: str = Field(
+        description="Provider to validate.",
+        examples=["openai", "cohere", "local", "anthropic"],
+    )
+    credential_name: str | None = Field(
+        None,
+        description="DB credential name to look up. Omit to use env var fallback.",
+    )
+
+
+class CredentialValidateResponse(BaseModel):
+    """Result of a provider credential validation."""
+
+    success: bool = Field(description="Whether the validation call succeeded.")
+    provider: str = Field(description="Provider that was tested.")
+    model: str = Field(description="Model used for the test call.")
+    latency_ms: float = Field(description="Round-trip latency in milliseconds.")
+    error: str | None = Field(None, description="Error message on failure.")
+
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+
+
+class SettingsResponse(BaseModel):
+    """Application settings with secrets masked."""
+
+    settings: dict[str, Any] = Field(description="Field name to (masked) value.")
+
+
+class ProviderStatus(BaseModel):
+    """Status of a single provider."""
+
+    provider: str = Field(description="Provider name.")
+    type: str = Field(
+        description="Provider capability.",
+        examples=["embedding", "enrichment", "both"],
+    )
+    has_env_key: bool = Field(description="Whether an env var API key is set.")
+    has_db_credential: bool = Field(
+        description="Whether a DB credential exists for this provider."
+    )
+    configured_as: list[str] = Field(
+        description="Config fields where this provider is active.",
+        examples=[["embedding_provider"]],
+    )
+
+
+class ProviderStatusResponse(BaseModel):
+    """Status of all known providers."""
+
+    providers: list[ProviderStatus] = Field(description="Per-provider status.")
