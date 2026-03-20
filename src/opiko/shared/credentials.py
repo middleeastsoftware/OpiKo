@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -71,6 +72,23 @@ class CredentialResolver:
         self._cache: dict[
             tuple[str, str | None], tuple[CredentialRecord | None, float]
         ] = {}
+        # Per-request credential overrides (set via with_overrides).
+        self._overrides: dict[str, str] = {}
+
+    def with_overrides(self, overrides: dict[str, str]) -> CredentialResolver:
+        """Create a shallow copy with per-request credential overrides.
+
+        Override keys can be:
+          - ``"provider_name"``  (e.g. ``"openai_my_key"``)
+          - ``"provider_api_key"`` (e.g. ``"openai_api_key"``)
+          - ``"provider"``       (e.g. ``"openai"``)
+
+        The Saga proxy uses this to pass credentials it resolved on behalf
+        of a tenant without touching the global resolver or DB.
+        """
+        resolver = copy.copy(self)
+        resolver._overrides = dict(overrides)
+        return resolver
 
     # ------------------------------------------------------------------
     # Public API
@@ -87,6 +105,11 @@ class CredentialResolver:
 
         if provider in self._NO_KEY_PROVIDERS:
             return ""
+
+        # Per-request overrides (highest priority)
+        override = self._check_override(provider, name)
+        if override is not None:
+            return override
 
         # DB first
         record = await self._resolve_record_from_db(provider, name)
@@ -118,6 +141,11 @@ class CredentialResolver:
 
         if provider in self._NO_KEY_PROVIDERS:
             return ""
+
+        # Per-request overrides (highest priority)
+        override = self._check_override(provider, name)
+        if override is not None:
+            return override
 
         record = await self._resolve_record_from_db(provider, name)
         if record and record.api_key:
@@ -160,6 +188,39 @@ class CredentialResolver:
     # Internal
     # ------------------------------------------------------------------
 
+    def _check_override(
+        self,
+        provider: str,
+        name: str | None = None,
+    ) -> str | None:
+        """Return an override value if one matches, else ``None``.
+
+        Lookup order (first match wins):
+          1. ``provider_name``     — e.g. ``"openai_my_key"``
+          2. ``provider_api_key``  — e.g. ``"openai_api_key"``
+          3. ``provider``          — e.g. ``"openai"``
+        """
+        if not self._overrides:
+            return None
+
+        candidates: list[str] = []
+        if name:
+            candidates.append(f"{provider}_{name}")
+        candidates.append(f"{provider}_api_key")
+        candidates.append(provider)
+
+        for key in candidates:
+            if key in self._overrides:
+                return self._overrides[key]
+        return None
+
+    def _check_base_url_override(self, provider: str) -> str | None:
+        """Return a base_url override if one matches, else ``None``."""
+        if not self._overrides:
+            return None
+        key = f"{provider}_base_url"
+        return self._overrides.get(key)
+
     def _resolve_from_env(self, provider: str) -> str | None:
         field = PROVIDER_ENV_REGISTRY.get(provider)
         if field is None:
@@ -179,7 +240,10 @@ class CredentialResolver:
         provider: str,
         name: str | None = None,
     ) -> str | None:
-        """Resolve base_url: DB record first, then env fallback."""
+        """Resolve base_url: overrides first, then DB, then env fallback."""
+        override = self._check_base_url_override(provider)
+        if override is not None:
+            return override
         record = await self._resolve_record_from_db(provider, name)
         if record and record.base_url:
             return record.base_url
