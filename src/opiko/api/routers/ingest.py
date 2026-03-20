@@ -188,12 +188,16 @@ async def list_jobs(
         int, Query(ge=1, le=100, description="Maximum number of jobs to return.")
     ] = 20,
     offset: Annotated[int, Query(ge=0, description="Number of jobs to skip.")] = 0,
+    collection: Annotated[
+        str | None,
+        Query(description="Filter by collection."),
+    ] = None,
 ) -> list[JobSummary]:
     """List ingest jobs with pagination."""
     from opiko.ingest.repositories.pg_job import PgJobRepo
 
     job_repo = PgJobRepo(conn.pg_session_factory)
-    jobs = await job_repo.list(limit=limit, offset=offset)
+    jobs = await job_repo.list(limit=limit, offset=offset, collection=collection)
     return [JobSummary(**j.model_dump()) for j in jobs]
 
 
