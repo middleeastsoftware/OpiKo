@@ -7,6 +7,7 @@ import uuid
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import func
 
 from opiko.ingest.db.pg_models import (
     IngestErrorModel,
@@ -214,3 +215,26 @@ class PgJobRepo(PgRepoBase):
             )
             results = await s.scalars(stmt)
             return [r for r in results if r is not None]
+
+    async def cancel_job(
+        self,
+        job_id: uuid.UUID,
+        *,
+        session: AsyncSession | None = None,
+    ) -> bool:
+        """Cancel a running/queued job. Returns True if successfully cancelled."""
+        async with self._session_scope(session) as s:
+            result = await s.execute(
+                update(IngestJobModel)
+                .where(
+                    IngestJobModel.id == job_id,
+                    IngestJobModel.status.in_(
+                        [JobStatus.queued, JobStatus.running]
+                    ),
+                )
+                .values(
+                    status=JobStatus.cancelled,
+                    completed_at=func.now(),
+                )
+            )
+            return result.rowcount > 0

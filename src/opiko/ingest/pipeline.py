@@ -52,6 +52,16 @@ class IngestPipeline:
         self._doc_repo = doc_repo
         self._job_repo = job_repo
         self._settings = settings
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        """Signal the pipeline to stop processing new documents."""
+        self._cancelled = True
+
+    @property
+    def is_cancelled(self) -> bool:
+        """Whether the pipeline has been cancelled."""
+        return self._cancelled
 
     def _get_chunker(
         self,
@@ -115,6 +125,9 @@ class IngestPipeline:
 
             async def _process(src: str) -> None:
                 nonlocal succeeded, skipped, failed
+                if self._cancelled:
+                    skipped += 1
+                    return
                 async with sem:
                     result = await self._process_source(
                         src,

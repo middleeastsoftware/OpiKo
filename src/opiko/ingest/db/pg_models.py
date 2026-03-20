@@ -80,10 +80,12 @@ class EnrichmentStatus(enum.StrEnum):
 class JobStatus(enum.StrEnum):
     """Status of an ingest job."""
 
+    queued = "queued"
     running = "running"
     completed = "completed"
     failed = "failed"
     partial = "partial"
+    cancelled = "cancelled"
 
 
 class SourceType(enum.StrEnum):

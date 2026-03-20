@@ -228,6 +228,33 @@ async def get_job(
 
 
 @router.post(
+    "/jobs/{job_id}/cancel",
+    summary="Cancel an ingest job",
+    description=(
+        "Cancel a queued or running ingest job.\n\n"
+        "Only jobs with status `queued` or `running` can be cancelled. "
+        "Returns 404 if the job does not exist or is not in a cancellable state."
+    ),
+    responses={404: {"model": ErrorResponse, "description": "Job not found or not cancellable."}},
+)
+async def cancel_job(
+    job_id: uuid.UUID,
+    conn: ConnDep,
+) -> dict:
+    """Cancel a queued or running ingest job."""
+    from opiko.ingest.repositories.pg_job import PgJobRepo
+
+    job_repo = PgJobRepo(conn.pg_session_factory)
+    cancelled = await job_repo.cancel_job(job_id)
+    if not cancelled:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not found or not cancellable (must be queued or running)",
+        )
+    return {"message": "Job cancelled", "job_id": str(job_id)}
+
+
+@router.post(
     "/jobs/{job_id}/retry",
     response_model=RetryResponse,
     summary="Retry failed documents",
