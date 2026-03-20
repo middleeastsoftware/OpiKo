@@ -99,6 +99,46 @@ class IngestRunRequest(BaseModel):
     )
 
 
+class IngestContentRequest(BaseModel):
+    """Request body for ingesting inline text content directly."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "content": "The quick brown fox jumps over the lazy dog.",
+                    "collection": "notes",
+                    "filename": "fox.txt",
+                },
+            ],
+        },
+    )
+
+    content: str = Field(
+        description="Raw text content to ingest.",
+        min_length=1,
+    )
+    collection: str = Field(
+        "default",
+        description="Logical collection to ingest into.",
+        examples=["default", "notes"],
+    )
+    metadata: dict[str, Any] | None = Field(
+        None,
+        description="Arbitrary key-value metadata to attach to the document.",
+    )
+    filename: str | None = Field(
+        None,
+        description="Optional filename hint (used to determine file extension for parsing).",
+        examples=["notes.md", "report.txt"],
+    )
+    profile: str | None = Field(
+        None,
+        description="Named source profile for custom chunking/enrichment settings.",
+        examples=["legal_docs", "web_content"],
+    )
+
+
 class EnrichRequest(BaseModel):
     """Request body for running enrichment jobs."""
 
@@ -728,3 +768,36 @@ class ProviderStatusResponse(BaseModel):
     """Status of all known providers."""
 
     providers: list[ProviderStatus] = Field(description="Per-provider status.")
+
+
+# ---------------------------------------------------------------------------
+# Watch
+# ---------------------------------------------------------------------------
+
+
+class WatchRequest(BaseModel):
+    """Request body for starting a file system watcher."""
+
+    path: str = Field(description="Directory path to watch.")
+    collection: str = Field(
+        "default",
+        description="Logical collection to ingest changes into.",
+    )
+    profile: str | None = Field(
+        None,
+        description="Named source profile for custom chunking/enrichment settings.",
+    )
+    recursive: bool = Field(
+        True,
+        description="Whether to watch subdirectories recursively.",
+    )
+
+
+class WatchResponse(BaseModel):
+    """Representation of a file system watcher."""
+
+    id: str = Field(description="Unique watcher identifier.")
+    path: str = Field(description="Directory path being watched.")
+    collection: str = Field(description="Logical collection for ingested changes.")
+    status: str = Field(description="Watcher status: running or stopped.")
+    created_at: str = Field(description="ISO-8601 timestamp when the watcher was created.")

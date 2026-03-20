@@ -31,6 +31,7 @@ from opiko.api.schemas import (
     DocumentSummary,
     EnrichRequest,
     ErrorResponse,
+    IngestContentRequest,
     IngestReportResponse,
     IngestRunRequest,
     JobDetail,
@@ -77,6 +78,53 @@ async def ingest_run(
 
     report = await pipeline.run(body.source, profile, collection=body.collection)
     return IngestReportResponse(**report.model_dump())
+
+
+@router.post(
+    "/content",
+    response_model=IngestReportResponse,
+    summary="Ingest inline text content",
+    description=(
+        "Accept raw text content directly and ingest it through the pipeline.\n\n"
+        "The content is written to a temporary file (extension derived from "
+        "`filename` if provided, otherwise `.txt`), processed, and the temp "
+        "file is cleaned up automatically."
+    ),
+    responses={422: {"model": ErrorResponse, "description": "Validation error."}},
+)
+async def ingest_content(
+    req: IngestContentRequest,
+    pipeline: PipelineDep,
+) -> IngestReportResponse:
+    """Ingest inline text content directly."""
+    import os
+    import tempfile
+
+    from opiko.shared.profiles import load_profile
+
+    suffix = ".txt"
+    if req.filename:
+        _, ext = os.path.splitext(req.filename)
+        if ext:
+            suffix = ext
+
+    profile = None
+    if req.profile:
+        profile = load_profile(req.profile)
+
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=suffix, delete=False
+    ) as f:
+        f.write(req.content)
+        temp_path = f.name
+
+    try:
+        report = await pipeline.run(
+            temp_path, profile, collection=req.collection
+        )
+        return IngestReportResponse(**report.model_dump())
+    finally:
+        os.unlink(temp_path)
 
 
 @router.post(
