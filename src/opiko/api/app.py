@@ -90,6 +90,10 @@ TAG_METADATA = [
         "name": "settings",
         "description": "View application configuration and provider status.",
     },
+    {
+        "name": "watch",
+        "description": "Manage file system watchers for continuous ingestion.",
+    },
 ]
 
 
@@ -215,6 +219,7 @@ def create_app() -> FastAPI:
         retrieve,
         settings,
         settings_overrides,
+        watch,
     )
 
     app.include_router(health.router, tags=["health"])
@@ -228,5 +233,6 @@ def create_app() -> FastAPI:
         prefix="/settings/overrides",
         tags=["settings-overrides"],
     )
+    app.include_router(watch.router, prefix="/ingest", tags=["watch"])
 
     return app
