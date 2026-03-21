@@ -235,6 +235,10 @@ class IngestPipeline:
             loader = self._registry.get_loader(source)
             doc = await loader.load(source)
 
+            # Override source with original filename if provided (e.g., content ingestion uses temp files)
+            if original_filename:
+                doc.source = original_filename
+
             existing = await self._doc_repo.get_by_hash(
                 doc.content_hash,
                 collection=collection,

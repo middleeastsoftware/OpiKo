@@ -136,10 +136,13 @@ async def ingest_content(
         temp_path = f.name
 
     try:
+        # Use the provided filename as the document source (not the temp path)
+        display_source = req.filename or f"content-{req.collection}.txt"
         report = await pipeline.run(
             temp_path,
             profile,
             collection=req.collection,
+            original_filename=display_source,
             embedding_override=req.embedding.model_dump(exclude_none=True) if req.embedding else None,
             chunking_override=req.chunking.model_dump(exclude_none=True) if req.chunking else None,
         )
