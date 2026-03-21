@@ -37,8 +37,8 @@ class OpiKoSettings(BaseSettings):
     # MongoDB
     mongo_host: str = "localhost"
     mongo_port: int = 27017
-    mongo_user: str = "opiko"
-    mongo_password: str = "opiko"
+    mongo_user: str = ""
+    mongo_password: str = ""
     mongo_database: str = "opiko"
     mongo_auth_source: str = "admin"
     mongo_max_pool_size: int = 50
@@ -46,21 +46,23 @@ class OpiKoSettings(BaseSettings):
 
     @property
     def mongo_dsn(self) -> str:
-        user = quote_plus(self.mongo_user)
-        password = quote_plus(self.mongo_password)
-        params = "&".join(
-            [
-                f"authSource={self.mongo_auth_source}",
-                "retryWrites=true",
-                "connectTimeoutMS=10000",
-                "serverSelectionTimeoutMS=30000",
-                f"maxPoolSize={self.mongo_max_pool_size}",
-                f"minPoolSize={self.mongo_min_pool_size}",
-            ]
-        )
+        params_list = [
+            "retryWrites=true",
+            "connectTimeoutMS=10000",
+            "serverSelectionTimeoutMS=30000",
+            f"maxPoolSize={self.mongo_max_pool_size}",
+            f"minPoolSize={self.mongo_min_pool_size}",
+        ]
+        if self.mongo_user and self.mongo_password:
+            user = quote_plus(self.mongo_user)
+            password = quote_plus(self.mongo_password)
+            auth = f"{user}:{password}@"
+            params_list.insert(0, f"authSource={self.mongo_auth_source}")
+        else:
+            auth = ""
+        params = "&".join(params_list)
         return (
-            f"mongodb://{user}:{password}"
-            f"@{self.mongo_host}:{self.mongo_port}"
+            f"mongodb://{auth}{self.mongo_host}:{self.mongo_port}"
             f"/{self.mongo_database}?{params}"
         )
 
