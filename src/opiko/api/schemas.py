@@ -92,6 +92,42 @@ class EmbeddingOverride(BaseModel):
     )
 
 
+class CleaningOverride(BaseModel):
+    """Per-request cleaning config overrides from Saga."""
+
+    strategy: str | None = Field(
+        None,
+        description="Cleaning strategy.",
+        examples=["html_stripper", "whitespace_normalizer", "header_footer_remover"],
+    )
+    preserve_links: bool | None = Field(
+        None,
+        description="Keep links in [text](url) format (html_stripper only).",
+    )
+    preserve_tables: bool | None = Field(
+        None,
+        description="Keep table content as text (html_stripper only).",
+    )
+    collapse_newlines: bool | None = Field(
+        None,
+        description="Collapse 3+ newlines into double newline (whitespace_normalizer only).",
+    )
+    trim: bool | None = Field(
+        None,
+        description="Strip leading/trailing whitespace (whitespace_normalizer only).",
+    )
+    header_lines: int | None = Field(
+        None,
+        description="Lines to remove from start (header_footer_remover only).",
+        examples=[0, 3],
+    )
+    footer_lines: int | None = Field(
+        None,
+        description="Lines to remove from end (header_footer_remover only).",
+        examples=[0, 2],
+    )
+
+
 class ChunkingOverride(BaseModel):
     """Per-request chunking config overrides from Saga."""
 
@@ -155,6 +191,10 @@ class IngestRunRequest(BaseModel):
         None,
         description="Per-request chunking config overrides.",
     )
+    cleaning: CleaningOverride | None = Field(
+        None,
+        description="Per-request cleaning config overrides.",
+    )
     credentials: dict[str, str] | None = Field(
         None,
         description="Per-request credential overrides (e.g. provider API keys).",
@@ -206,6 +246,10 @@ class IngestContentRequest(BaseModel):
     chunking: ChunkingOverride | None = Field(
         None,
         description="Per-request chunking config overrides.",
+    )
+    cleaning: CleaningOverride | None = Field(
+        None,
+        description="Per-request cleaning config overrides.",
     )
     credentials: dict[str, str] | None = Field(
         None,

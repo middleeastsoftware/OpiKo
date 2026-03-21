@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from opiko.ingest.jobs.enrich_job import EnrichJob
     from opiko.ingest.pipeline import IngestPipeline
     from opiko.ingest.upload import UploadHandler
+    from opiko.refine.pipeline import RefinePipeline
     from opiko.retrieve.engine import SearchEngine
 
 
@@ -212,3 +213,20 @@ async def get_eval_engine(
         logger=eval_logger,
         settings=settings_resolver,
     )
+
+
+async def get_refine_pipeline(
+    settings: SettingsDep,
+    resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
+) -> RefinePipeline:
+    """Build a RefinePipeline wired to shared connections."""
+    from opiko.refine.pipeline import RefinePipeline as _RefinePipeline
+
+    return _RefinePipeline(
+        settings=settings_resolver,
+        resolver=resolver,
+    )
+
+
+RefineDep = Annotated["RefinePipeline", Depends(get_refine_pipeline)]

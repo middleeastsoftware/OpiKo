@@ -13,6 +13,7 @@ from loguru import logger
 from opentelemetry import trace
 
 from opiko.ingest.chunking.base import BaseChunker
+from opiko.ingest.cleaning.base import BaseCleaner
 from opiko.ingest.coordinator import StoreCoordinator
 from opiko.ingest.db.pg_models import (
     DocumentStatus,
@@ -63,6 +64,36 @@ class IngestPipeline:
         """Whether the pipeline has been cancelled."""
         return self._cancelled
 
+    def _get_cleaner(
+        self,
+        profile: SourceProfile | None,
+        cleaning_override: dict[str, object] | None = None,
+    ) -> BaseCleaner | None:
+        """Return override / profile-specific cleaner or the default.
+
+        Resolution order:
+          1. Explicit ``cleaning_override`` dict (per-request from Saga)
+          2. Profile cleaning config
+          3. Default cleaner (from settings)
+        """
+        from opiko.ingest.cleaning.factory import get_cleaner
+        from opiko.ingest.models import CleaningConfig
+
+        if cleaning_override:
+            cleaner_config = CleaningConfig(
+                strategy=cleaning_override.get("strategy", "whitespace_normalizer"),
+                preserve_links=cleaning_override.get("preserve_links", False),
+                preserve_tables=cleaning_override.get("preserve_tables", False),
+                collapse_newlines=cleaning_override.get("collapse_newlines", True),
+                trim=cleaning_override.get("trim", True),
+                header_lines=cleaning_override.get("header_lines", 0),
+                footer_lines=cleaning_override.get("footer_lines", 0),
+            )
+            return get_cleaner(config=cleaner_config)
+        if profile is not None and profile.cleaning is not None:
+            return get_cleaner(config=profile.cleaning)
+        return get_cleaner(settings=self._settings)
+
     def _get_chunker(
         self,
         profile: SourceProfile | None,
@@ -111,6 +142,7 @@ class IngestPipeline:
         file_size_bytes: int | None = None,
         embedding_override: dict[str, object] | None = None,
         chunking_override: dict[str, object] | None = None,
+        cleaning_override: dict[str, object] | None = None,
     ) -> IngestReport:
         """Run the ingest pipeline on *source*."""
         with tracer.start_as_current_span("ingest.pipeline.run"):
@@ -158,6 +190,7 @@ class IngestPipeline:
                         file_size_bytes=file_size_bytes,
                         embedding_override=embedding_override,
                         chunking_override=chunking_override,
+                        cleaning_override=cleaning_override,
                     )
                     if result == "succeeded":
                         succeeded += 1
@@ -229,6 +262,7 @@ class IngestPipeline:
         file_size_bytes: int | None = None,
         embedding_override: dict[str, object] | None = None,
         chunking_override: dict[str, object] | None = None,
+        cleaning_override: dict[str, object] | None = None,
     ) -> str | IngestError:
         """Process a single source. Returns 'succeeded'/'skipped' or error."""
         try:
@@ -238,6 +272,13 @@ class IngestPipeline:
             # Override source with original filename if provided (e.g., content ingestion uses temp files)
             if original_filename:
                 doc = doc.model_copy(update={"source": original_filename})
+
+            # --- Cleaning step (before dedup and chunking) ---
+            cleaner = self._get_cleaner(profile, cleaning_override)
+            if cleaner:
+                doc = doc.model_copy(
+                    update={"content": await cleaner.clean(doc.content)},
+                )
 
             existing = await self._doc_repo.get_by_hash(
                 doc.content_hash,

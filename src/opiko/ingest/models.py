@@ -130,6 +130,26 @@ class IngestReport(BaseModel):
 # -- Source profile config models --
 
 
+class CleaningConfig(BaseModel):
+    """Cleaning strategy configuration."""
+
+    model_config = ConfigDict(frozen=True)
+
+    strategy: str = "whitespace_normalizer"
+
+    # HtmlStripper options
+    preserve_links: bool = False
+    preserve_tables: bool = False
+
+    # WhitespaceNormalizer options
+    collapse_newlines: bool = True
+    trim: bool = True
+
+    # HeaderFooterRemover options
+    header_lines: int = Field(ge=0, default=0)
+    footer_lines: int = Field(ge=0, default=0)
+
+
 class ChunkingConfig(BaseModel):
     """Chunking strategy configuration."""
 
@@ -175,6 +195,7 @@ class SourceProfile(BaseModel):
 
     name: str
     description: str = ""
+    cleaning: CleaningConfig | None = None
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     enrichment: EnrichmentConfig = Field(default_factory=EnrichmentConfig)
     sources: list[SourceConfig] = Field(default_factory=list)
@@ -183,6 +204,7 @@ class SourceProfile(BaseModel):
 __all__ = [
     "Chunk",
     "ChunkingConfig",
+    "CleaningConfig",
     "Document",
     "DocumentStatus",
     "EmbeddedChunk",

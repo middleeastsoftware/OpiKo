@@ -89,6 +89,9 @@ class OpiKoSettings(BaseSettings):
     llm_credential_name: str | None = None
     rerank_credential_name: str | None = None
 
+    # Cleaning
+    cleaning_strategy: str = "whitespace_normalizer"
+
     # Chunking
     chunking_strategy: str = "recursive"
     chunk_size: int = 512

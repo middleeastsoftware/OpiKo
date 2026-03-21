@@ -88,6 +88,7 @@ async def ingest_run(
         collection=body.collection,
         embedding_override=body.embedding.model_dump(exclude_none=True) if body.embedding else None,
         chunking_override=body.chunking.model_dump(exclude_none=True) if body.chunking else None,
+        cleaning_override=body.cleaning.model_dump(exclude_none=True) if body.cleaning else None,
     )
     return IngestReportResponse(**report.model_dump())
 
@@ -145,6 +146,7 @@ async def ingest_content(
             original_filename=display_source,
             embedding_override=req.embedding.model_dump(exclude_none=True) if req.embedding else None,
             chunking_override=req.chunking.model_dump(exclude_none=True) if req.chunking else None,
+            cleaning_override=req.cleaning.model_dump(exclude_none=True) if req.cleaning else None,
         )
         return IngestReportResponse(**report.model_dump())
     finally:
@@ -600,6 +602,29 @@ async def get_document(
         ),
         chunks=[c.model_dump() for c in chunks],
     )
+
+
+@router.delete(
+    "/documents/{doc_id}",
+    summary="Delete a document",
+    description="Delete a document and all its chunks, embeddings, and enrichments.",
+    responses={404: {"model": ErrorResponse, "description": "Document not found."}},
+)
+async def delete_document_endpoint(
+    doc_id: uuid.UUID,
+    conn: ConnDep,
+    pipeline: PipelineDep,
+) -> dict[str, str]:
+    """Delete a document and all related data."""
+    from opiko.ingest.repositories.pg_document import PgDocumentRepo
+
+    doc_repo = PgDocumentRepo(conn.pg_session_factory)
+    doc = await doc_repo.get_by_id(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    await pipeline._coordinator.delete_document(doc_id)
+    return {"status": "deleted", "document_id": str(doc_id)}
 
 
 _MIME_MAP: dict[str, str] = {

@@ -18,6 +18,7 @@ class RankedChunk(BaseModel):
     original_score: float
     rerank_score: float | None
     rank: int
+    chunk_index: int = 0
     source: str
     file_type: str
     section_title: str | None = None

@@ -7,13 +7,15 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from loguru import logger
 
-from opiko.api.deps import ConnDep, SettingsDep, get_search_engine
+from opiko.api.deps import ConnDep, RefineDep, SettingsDep, get_search_engine
 from opiko.api.schemas import (
     ErrorResponse,
     SearchLogDetail,
     SearchLogSummary,
     SearchRequest,
+    SearchResultItem,
     SearchResultResponse,
 )
 from opiko.retrieve.models import SearchFilters, SearchQuery
@@ -30,18 +32,20 @@ EngineDep = Annotated[Any, Depends(get_search_engine)]
     description=(
         "Execute a vector similarity search across ingested documents.\n\n"
         "Optionally scope to a `collection`; omit for cross-collection search.\n"
-        "Results are ranked by cosine similarity and hydrated with metadata "
-        "and enrichments (summaries, entities, keywords) from all stores."
+        "Results are ranked by cosine similarity, then refined via filtering "
+        "and reranking. Hydrated with metadata and enrichments "
+        "(summaries, entities, keywords) from all stores."
     ),
     responses={422: {"model": ErrorResponse, "description": "Validation error."}},
 )
 async def search(
     body: SearchRequest,
     engine: EngineDep,
+    refine_pipeline: RefineDep,
     request: Request,
     settings: SettingsDep,
 ) -> SearchResultResponse:
-    """Execute a vector search query."""
+    """Execute a vector search query with post-retrieval refinement."""
     filters = None
     if body.filters:
         filters = SearchFilters(**body.filters.model_dump())
@@ -60,6 +64,50 @@ async def search(
         )
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Search request timed out") from exc
+
+    # Run refine pipeline (filter + rerank) on raw search results
+    if response.results:
+        try:
+            refine_result = await refine_pipeline.refine(
+                query_text=body.query,
+                chunks=response.results,
+            )
+
+            # Build refined result items using reranked order and scores
+            refined_items: list[SearchResultItem] = []
+            for rc in refine_result.ranked_chunks:
+                refined_items.append(
+                    SearchResultItem(
+                        chunk_id=rc.chunk_id,
+                        document_id=rc.document_id,
+                        score=rc.rerank_score if rc.rerank_score is not None else rc.original_score,
+                        content=rc.content,
+                        chunk_index=rc.chunk_index,
+                        section_title=rc.section_title,
+                        page_number=rc.page_number,
+                        source=rc.source,
+                        file_type=rc.file_type,
+                        summary=rc.summary,
+                        entities=rc.entities,
+                        keywords=rc.keywords,
+                    )
+                )
+
+            return SearchResultResponse(
+                query_id=response.query_id,
+                query_text=response.query_text,
+                results=refined_items,
+                total_results=len(refined_items),
+                latency_ms=response.latency_ms + refine_result.latency_ms,
+                collection=response.collection,
+                top_k=response.top_k,
+                score_threshold=response.score_threshold,
+            )
+        except Exception:
+            logger.opt(exception=True).warning(
+                "Refine pipeline failed, returning raw results"
+            )
+
     return SearchResultResponse(**response.model_dump())
 
 

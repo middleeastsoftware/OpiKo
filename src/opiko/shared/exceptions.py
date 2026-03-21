@@ -9,6 +9,10 @@ class LoaderError(OpikoError):
     """Raised when document loading fails."""
 
 
+class CleanerError(OpikoError):
+    """Raised when cleaning a document fails."""
+
+
 class ChunkerError(OpikoError):
     """Raised when chunking a document fails."""
 

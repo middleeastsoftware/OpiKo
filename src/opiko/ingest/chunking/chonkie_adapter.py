@@ -19,6 +19,9 @@ tracer = trace.get_tracer(__name__)
 _STRATEGY_MAP: dict[str, str] = {
     "recursive": "RecursiveChunker",
     "semantic": "SemanticChunker",
+    "fixed": "TokenChunker",
+    "sentence": "SentenceChunker",
+    "code": "CodeChunker",
 }
 
 
@@ -46,8 +49,20 @@ class ChonkieChunker(BaseChunker):
             "chunk_size": config.chunk_size,
             "tokenizer": "character",
         }
-        if config.strategy == "semantic":
+
+        # TokenChunker and SentenceChunker support chunk_overlap directly
+        if config.strategy in ("fixed", "sentence"):
+            kwargs["chunk_overlap"] = config.chunk_overlap
+
+        # SentenceChunker needs a min_characters_per_sentence
+        if config.strategy == "sentence":
             kwargs["min_characters_per_sentence"] = 12
+
+        # SemanticChunker uses embedding model, not overlap
+        if config.strategy == "semantic":
+            kwargs.pop("tokenizer", None)
+            kwargs["min_characters_per_sentence"] = 12
+
         return cls(**kwargs)
 
     async def chunk(self, doc: Document) -> list[Chunk]:

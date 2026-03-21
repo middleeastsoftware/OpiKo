@@ -55,12 +55,13 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "enrichment_credential_name": SettingCategory.careful,
     "llm_credential_name": SettingCategory.careful,
     "rerank_credential_name": SettingCategory.careful,
-    # Protected — 8 settings (requires confirm, impact analysis)
+    # Protected — 9 settings (requires confirm, impact analysis)
     "embedding_provider": SettingCategory.protected,
     "embedding_model": SettingCategory.protected,
     "embedding_dimensions": SettingCategory.protected,
     "retrieve_embedding_provider": SettingCategory.protected,
     "retrieve_embedding_model": SettingCategory.protected,
+    "cleaning_strategy": SettingCategory.protected,
     "chunking_strategy": SettingCategory.protected,
     "chunk_size": SettingCategory.protected,
     "chunk_overlap": SettingCategory.protected,
