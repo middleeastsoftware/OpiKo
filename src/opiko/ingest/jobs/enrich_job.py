@@ -20,6 +20,7 @@ from opiko.ingest.models import Chunk, EnrichmentResult
 from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
 from opiko.ingest.repositories.pg_chunk import PgChunkRepo
 from opiko.shared.config import OpiKoSettings
+from opiko.shared.settings_resolver import SettingsResolver
 
 tracer = trace.get_tracer(__name__)
 
@@ -34,7 +35,7 @@ class EnrichJob:
         enrichers: list[BaseEnricher],
         chunk_repo: PgChunkRepo,
         enrichment_repo: MongoEnrichmentRepo,
-        settings: OpiKoSettings,
+        settings: OpiKoSettings | SettingsResolver,
     ) -> None:
         self._enrichers = enrichers
         self._chunk_repo = chunk_repo

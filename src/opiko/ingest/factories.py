@@ -41,6 +41,7 @@ async def build_ingest_pipeline(
         mongo_enrichment_repo=enrichment_repo,
         vector_store=vector_store,
         settings=settings,
+        object_store=conn.object_store,
     )
 
     registry = create_default_registry()

@@ -162,6 +162,7 @@ class DocumentModel(Base):
     file_size_bytes: Mapped[int | None] = mapped_column(
         BigInteger, default=None
     )
+    s3_key: Mapped[str | None] = mapped_column(String(1024), default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now()

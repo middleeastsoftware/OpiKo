@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from types import TracebackType
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
@@ -16,17 +17,23 @@ from opiko.ingest.db.mongo_client import (
 from opiko.ingest.db.pg_session import create_engine, create_session_factory
 from opiko.shared.config import OpiKoSettings
 
+if TYPE_CHECKING:
+    from opiko.ingest.repositories.object_store import BaseObjectStore
+
 
 class ConnectionManager:
     """Manages lifecycle of all storage connections."""
 
     def __init__(self, settings: OpiKoSettings) -> None:
+        from opiko.ingest.repositories.object_store import BaseObjectStore
+
         self._settings = settings
         self._pg_engine: AsyncEngine | None = None
         self._pg_session_factory: async_sessionmaker[AsyncSession] | None = None
         self._mongo_client: AsyncIOMotorClient | None = None  # type: ignore[type-arg]
         self._mongo_db: AsyncIOMotorDatabase | None = None  # type: ignore[type-arg]
         self._qdrant_client: AsyncQdrantClient | None = None
+        self._object_store: BaseObjectStore | None = None
 
     async def initialize(self) -> None:
         """Initialize all storage connections."""
@@ -45,6 +52,18 @@ class ConnectionManager:
             host=self._settings.qdrant_host,
             port=self._settings.qdrant_port,
         )
+
+        # Object Store (S3-compatible) — opt-in
+        if self._settings.object_store_enabled:
+            from opiko.ingest.repositories.object_store import S3ObjectStore
+
+            self._object_store = S3ObjectStore(
+                endpoint=self._settings.object_store_endpoint,
+                access_key=self._settings.object_store_access_key,
+                secret_key=self._settings.object_store_secret_key,
+                bucket=self._settings.object_store_bucket,
+                region=self._settings.object_store_region,
+            )
 
     async def close(self) -> None:
         """Dispose all connections."""
@@ -86,3 +105,8 @@ class ConnectionManager:
     def qdrant_client(self) -> AsyncQdrantClient:
         assert self._qdrant_client is not None, "Not initialized"
         return self._qdrant_client
+
+    @property
+    def object_store(self) -> BaseObjectStore | None:
+        """Return the object store if enabled, else None."""
+        return self._object_store

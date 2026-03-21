@@ -45,6 +45,9 @@ class HealthChecker:
             await self.check_mongo(),
             await self.check_qdrant(),
         ]
+        obj_health = await self.check_object_store()
+        if obj_health is not None:
+            results.append(obj_health)
         return HealthReport(stores=results)
 
     async def check_pg(self) -> StoreHealth:
@@ -88,6 +91,26 @@ class HealthChecker:
             elapsed = (time.perf_counter() - start) * 1000
             return StoreHealth(
                 name="qdrant",
+                healthy=False,
+                latency_ms=elapsed,
+                error=str(exc),
+            )
+
+    async def check_object_store(self) -> StoreHealth | None:
+        """Check object store health. Returns None when disabled."""
+        if self._conn.object_store is None:
+            return None
+        start = time.perf_counter()
+        try:
+            await self._conn.object_store.health_check()
+            elapsed = (time.perf_counter() - start) * 1000
+            return StoreHealth(
+                name="object_store", healthy=True, latency_ms=elapsed,
+            )
+        except Exception as exc:
+            elapsed = (time.perf_counter() - start) * 1000
+            return StoreHealth(
+                name="object_store",
                 healthy=False,
                 latency_ms=elapsed,
                 error=str(exc),

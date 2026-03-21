@@ -25,6 +25,7 @@ class PdfLoader(BaseLoader):
     async def load(self, source: str) -> Document:
         try:
             with tracer.start_as_current_span("ingest.load.pdf"):
+                raw = await asyncio.to_thread(Path(source).read_bytes)
                 pages = await asyncio.to_thread(self._extract_pages, source)
                 content = "\n\n".join(pages)
                 return self._build_document(
@@ -32,6 +33,7 @@ class PdfLoader(BaseLoader):
                     content,
                     FileType.pdf,
                     metadata={"page_count": len(pages)},
+                    raw_bytes=raw,
                 )
         except LoaderError:
             raise

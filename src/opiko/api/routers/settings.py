@@ -6,15 +6,17 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from opiko.api.deps import ConnDep, SettingsDep
+from opiko.api.deps import ConnDep, SettingsDep, SettingsResolverDep
 from opiko.api.schemas import (
     ProviderStatus,
     ProviderStatusResponse,
     SettingsResponse,
+    SettingValueInfo,
 )
 from opiko.ingest.repositories.pg_credential import PgCredentialRepo
 from opiko.shared.config import OpiKoSettings
 from opiko.shared.credentials import PROVIDER_ENV_REGISTRY
+from opiko.shared.settings_resolver import SettingsResolver
 
 router = APIRouter()
 
@@ -25,14 +27,17 @@ router = APIRouter()
 _SECRET_PATTERNS = {"password", "api_key", "secret", "encryption_key", "token"}
 
 
-def _mask_settings(settings: OpiKoSettings) -> dict[str, Any]:
-    result: dict[str, Any] = {}
+def _resolve_settings(
+    settings: OpiKoSettings,
+    resolver: SettingsResolver,
+) -> dict[str, SettingValueInfo]:
+    result: dict[str, SettingValueInfo] = {}
     for field_name in OpiKoSettings.model_fields:
-        value = getattr(settings, field_name)
+        value = resolver.get(field_name)
+        source = resolver.get_source(field_name)
         if any(p in field_name for p in _SECRET_PATTERNS):
-            result[field_name] = "********" if value else None
-        else:
-            result[field_name] = value
+            value = "********" if value else None
+        result[field_name] = SettingValueInfo(value=value, source=source)
     return result
 
 
@@ -68,10 +73,19 @@ _PROVIDER_META: dict[str, dict[str, Any]] = {
     "",
     response_model=SettingsResponse,
     summary="View application settings",
-    description="Return all configuration fields with secrets masked as `********`.",
+    description=(
+        "Return all configuration fields with secrets masked as `********` "
+        "and a `source` field indicating whether each value comes from the "
+        "database, an environment variable, or the code default."
+    ),
 )
-async def get_settings(settings: SettingsDep) -> SettingsResponse:
-    return SettingsResponse(settings=_mask_settings(settings))
+async def get_settings(
+    settings: SettingsDep,
+    settings_resolver: SettingsResolverDep,
+) -> SettingsResponse:
+    return SettingsResponse(
+        settings=_resolve_settings(settings, settings_resolver)
+    )
 
 
 @router.get(

@@ -55,3 +55,7 @@ class EvaluateError(OpikoError):
 
 class UploadError(OpikoError):
     """Raised when a file upload fails."""
+
+
+class SettingsError(OpikoError):
+    """Raised when a settings override operation fails."""

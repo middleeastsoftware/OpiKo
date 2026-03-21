@@ -5,7 +5,16 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
 
 from opiko.api.deps import (
     ConnDep,
@@ -375,6 +384,10 @@ async def reset_stores(
         await db.drop_collection(coll_name)
     await ensure_mongo_indexes(db)
 
+    # Object Store
+    if conn.object_store is not None:
+        await conn.object_store.delete_prefix("documents/")
+
     # Qdrant
     client = conn.qdrant_client
     collections = await client.get_collections()
@@ -449,7 +462,10 @@ async def list_documents(
         status=status_filter,
         collection=collection,
     )
-    return [DocumentSummary(**d.model_dump()) for d in docs]
+    return [
+        DocumentSummary(**d.model_dump(), has_archived_file=d.s3_key is not None)
+        for d in docs
+    ]
 
 
 @router.get(
@@ -476,6 +492,70 @@ async def get_document(
 
     chunks = await chunk_repo.get_by_document(doc_id)
     return DocumentDetail(
-        document=DocumentSummary(**doc.model_dump()),
+        document=DocumentSummary(
+            **doc.model_dump(), has_archived_file=doc.s3_key is not None,
+        ),
         chunks=[c.model_dump() for c in chunks],
+    )
+
+
+_MIME_MAP: dict[str, str] = {
+    "pdf": "application/pdf",
+    "docx": (
+        "application/vnd.openxmlformats-officedocument"
+        ".wordprocessingml.document"
+    ),
+    "markdown": "text/markdown",
+    "txt": "text/plain",
+    "html": "text/html",
+    "url": "text/html",
+}
+
+
+@router.get(
+    "/documents/{doc_id}/file",
+    summary="Download original document file",
+    description=(
+        "Download the original archived file for a document.\n\n"
+        "Requires object storage to be enabled and the file to have been "
+        "archived during ingestion."
+    ),
+    responses={
+        404: {"model": ErrorResponse, "description": "Document or file not found."},
+    },
+)
+async def download_document_file(
+    doc_id: uuid.UUID,
+    conn: ConnDep,
+) -> Response:
+    """Download the archived original file for a document."""
+    from pathlib import PurePosixPath
+
+    from opiko.ingest.repositories.pg_document import PgDocumentRepo
+
+    if conn.object_store is None:
+        raise HTTPException(
+            status_code=404, detail="Object storage not configured",
+        )
+
+    doc_repo = PgDocumentRepo(conn.pg_session_factory)
+    doc = await doc_repo.get_by_id(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    if doc.s3_key is None:
+        raise HTTPException(
+            status_code=404, detail="No archived file available",
+        )
+
+    data = await conn.object_store.get(doc.s3_key)
+    filename = doc.original_filename or PurePosixPath(doc.s3_key).name
+    media_type = _MIME_MAP.get(doc.file_type.value, "application/octet-stream")
+
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
     )

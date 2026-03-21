@@ -26,7 +26,7 @@ class UrlLoader(BaseLoader):
     async def load(self, source: str) -> Document:
         try:
             with tracer.start_as_current_span("ingest.load.url"):
-                html = await self._fetch(source)
+                raw_bytes, html = await self._fetch(source)
                 soup = BeautifulSoup(html, "html.parser")
                 content = soup.get_text(separator="\n", strip=True)
                 return self._build_document(
@@ -34,18 +34,19 @@ class UrlLoader(BaseLoader):
                     content,
                     FileType.url,
                     metadata={"url": source},
+                    raw_bytes=raw_bytes,
                 )
         except LoaderError:
             raise
         except Exception as exc:
             raise LoaderError(f"Failed to load {source}: {exc}") from exc
 
-    async def _fetch(self, url: str) -> str:
+    async def _fetch(self, url: str) -> tuple[bytes, str]:
         if self._client is not None:
             resp = await self._client.get(url)
             resp.raise_for_status()
-            return resp.text
+            return resp.content, resp.text
         async with httpx.AsyncClient() as client:
             resp = await client.get(url)
             resp.raise_for_status()
-            return resp.text
+            return resp.content, resp.text

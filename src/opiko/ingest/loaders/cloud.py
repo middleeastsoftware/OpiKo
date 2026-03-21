@@ -42,12 +42,17 @@ class CloudLoader(BaseLoader):
                 try:
                     loader = self._registry.get_loader(local_path)
                     doc = await loader.load(local_path)
+                    # Use raw_bytes from delegated loader, or read from temp file
+                    raw = doc.raw_bytes or await asyncio.to_thread(
+                        Path(local_path).read_bytes
+                    )
                     # Rebuild with original S3 source
                     return self._build_document(
                         source,
                         doc.content,
                         doc.file_type,
                         metadata={**doc.metadata, "s3_bucket": bucket, "s3_key": key},
+                        raw_bytes=raw,
                     )
                 finally:
                     await asyncio.to_thread(Path(local_path).unlink, missing_ok=True)

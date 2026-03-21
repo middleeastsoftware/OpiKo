@@ -28,9 +28,12 @@ class MarkdownLoader(BaseLoader):
     async def load(self, source: str) -> Document:
         try:
             path = Path(source)
-            content = await asyncio.to_thread(path.read_text, encoding="utf-8")
+            raw = await asyncio.to_thread(path.read_bytes)
+            content = raw.decode("utf-8")
             file_type = _EXT_MAP[path.suffix.lower()]
-            return self._build_document(source, content, file_type)
+            return self._build_document(
+                source, content, file_type, raw_bytes=raw,
+            )
         except LoaderError:
             raise
         except Exception as exc:

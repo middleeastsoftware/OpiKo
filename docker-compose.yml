@@ -55,7 +55,31 @@ services:
         limits:
           memory: 512M
 
+  garage:
+    image: dxflrs/garage:v2.2.0
+    ports:
+      - "3900:3900"
+      - "3901:3901"
+      - "3902:3902"
+      - "3903:3903"
+    volumes:
+      - garagedata:/var/lib/garage/data
+      - garagemeta:/var/lib/garage/meta
+      - ./docker/garage.toml:/etc/garage.toml
+    healthcheck:
+      test: ["CMD", "/garage", "stats"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
 volumes:
   pgdata:
   mongodata:
   qdrantdata:
+  garagedata:
+  garagemeta:

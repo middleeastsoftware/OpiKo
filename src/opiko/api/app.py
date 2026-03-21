@@ -15,6 +15,7 @@ from opiko.shared.config import get_settings
 from opiko.shared.exceptions import (
     EvaluateError,
     RetrieveError,
+    SettingsError,
     StoreError,
     UploadError,
 )
@@ -94,11 +95,21 @@ TAG_METADATA = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    from opiko.shared.repositories.pg_settings import PgSettingsOverrideRepo
+    from opiko.shared.settings_resolver import SettingsResolver
+
     settings = get_settings()
     conn = ConnectionManager(settings)
     await conn.initialize()
+
+    # Settings resolver with DB-backed overrides
+    override_repo = PgSettingsOverrideRepo(conn.pg_session_factory)
+    settings_resolver = SettingsResolver(settings, override_repo)
+    await settings_resolver.load_overrides()
+
     app.state.connections = conn
     app.state.settings = settings
+    app.state.settings_resolver = settings_resolver
     yield
     await conn.close()
 
@@ -183,6 +194,17 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.exception_handler(SettingsError)
+    async def settings_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": str(exc),
+                "error_code": "SETTINGS_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
     # -- Routers --
 
     from opiko.api.routers import (
@@ -192,6 +214,7 @@ def create_app() -> FastAPI:
         ingest,
         retrieve,
         settings,
+        settings_overrides,
     )
 
     app.include_router(health.router, tags=["health"])
@@ -200,5 +223,10 @@ def create_app() -> FastAPI:
     app.include_router(evaluate.router, prefix="/evaluate", tags=["evaluate"])
     app.include_router(credentials.router, prefix="/credentials", tags=["credentials"])
     app.include_router(settings.router, prefix="/settings", tags=["settings"])
+    app.include_router(
+        settings_overrides.router,
+        prefix="/settings/overrides",
+        tags=["settings-overrides"],
+    )
 
     return app

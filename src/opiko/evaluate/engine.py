@@ -20,6 +20,7 @@ from opiko.evaluate.models import (
     MetricScore,
 )
 from opiko.shared.config import OpiKoSettings
+from opiko.shared.settings_resolver import SettingsResolver
 
 tracer = trace.get_tracer(__name__)
 
@@ -43,7 +44,7 @@ class EvalEngine:
         citation_metric: CitationAccuracyMetric,
         feedback_analyzer: FeedbackAnalyzer,
         logger: EvalLogger,
-        settings: OpiKoSettings,
+        settings: OpiKoSettings | SettingsResolver,
     ) -> None:
         self._ragas = ragas
         self._citation = citation_metric

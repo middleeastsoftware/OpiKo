@@ -1753,6 +1753,7 @@ name = "opiko"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiobotocore" },
     { name = "alembic" },
     { name = "anthropic" },
     { name = "asyncpg" },
@@ -1802,6 +1803,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiobotocore", specifier = ">=3.2.1" },
     { name = "alembic", specifier = ">=1.13,<2.0" },
     { name = "anthropic", specifier = ">=0.40,<1.0" },
     { name = "asyncpg", specifier = ">=0.29,<1.0" },

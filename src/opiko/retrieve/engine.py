@@ -15,6 +15,7 @@ from opiko.retrieve.hydrator import ResultHydrator
 from opiko.retrieve.logger import SearchLogger
 from opiko.retrieve.models import SearchQuery, SearchResponse
 from opiko.shared.config import OpiKoSettings, qdrant_collection_name
+from opiko.shared.settings_resolver import SettingsResolver
 from opiko.shared.exceptions import RetrieveError
 
 tracer = trace.get_tracer(__name__)
@@ -30,7 +31,7 @@ class SearchEngine:
         filter_builder: FilterBuilder,
         hydrator: ResultHydrator,
         search_logger: SearchLogger,
-        settings: OpiKoSettings,
+        settings: OpiKoSettings | SettingsResolver,
     ) -> None:
         self._embedder = embedder
         self._vector_store = vector_store

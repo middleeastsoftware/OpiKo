@@ -6,6 +6,7 @@ import contextlib
 import traceback
 import uuid
 from datetime import UTC, datetime
+from pathlib import PurePosixPath
 from typing import Any
 
 from loguru import logger
@@ -13,16 +14,29 @@ from opentelemetry import trace
 from opentelemetry.trace import StatusCode
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from opiko.ingest.db.pg_models import EmbeddingStatus, ErrorStep
+from opiko.ingest.db.pg_models import EmbeddingStatus, ErrorStep, FileType
 from opiko.ingest.models import Chunk, Document, EmbeddedChunk, IngestError
 from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
 from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
+from opiko.ingest.repositories.object_store import BaseObjectStore
 from opiko.ingest.repositories.pg_chunk import PgChunkRepo
 from opiko.ingest.repositories.pg_document import PgDocumentRepo
 from opiko.ingest.repositories.pg_job import PgJobRepo
 from opiko.ingest.repositories.vector_store import BaseVectorStore
 from opiko.shared.config import OpiKoSettings, qdrant_collection_name
 from opiko.shared.exceptions import StoreError
+
+_MIME_MAP: dict[FileType, str] = {
+    FileType.pdf: "application/pdf",
+    FileType.docx: (
+        "application/vnd.openxmlformats-officedocument"
+        ".wordprocessingml.document"
+    ),
+    FileType.markdown: "text/markdown",
+    FileType.txt: "text/plain",
+    FileType.html: "text/html",
+    FileType.url: "text/html",
+}
 
 tracer = trace.get_tracer(__name__)
 
@@ -44,6 +58,7 @@ class StoreCoordinator:
         mongo_enrichment_repo: MongoEnrichmentRepo,
         vector_store: BaseVectorStore,
         settings: OpiKoSettings,
+        object_store: BaseObjectStore | None = None,
     ) -> None:
         self._session_factory = pg_document_repo._factory
         self._doc_repo = pg_document_repo
@@ -53,6 +68,7 @@ class StoreCoordinator:
         self._enrichment_repo = mongo_enrichment_repo
         self._vector_store = vector_store
         self._settings = settings
+        self._object_store = object_store
 
     async def ingest_document(
         self,
@@ -89,6 +105,31 @@ class StoreCoordinator:
                     await self._metadata_repo.upsert(doc.id, metadata)
 
                 await session.commit()
+
+                # Archive raw file to object store (skip+log on failure)
+                if self._object_store is not None and doc.raw_bytes is not None:
+                    try:
+                        filename = (
+                            doc.original_filename
+                            or PurePosixPath(doc.source).name
+                        )
+                        s3_key = (
+                            f"documents/{doc.collection}/{doc.id}/{filename}"
+                        )
+                        content_type = _MIME_MAP.get(
+                            doc.file_type, "application/octet-stream"
+                        )
+                        await self._object_store.put(
+                            s3_key, doc.raw_bytes, content_type,
+                        )
+                        await self._doc_repo.update_s3_key(doc.id, s3_key)
+                    except Exception:
+                        logger.warning(
+                            "S3 archival failed for {doc_id}, "
+                            "document ingested without archive",
+                            doc_id=doc.id,
+                            exc_info=True,
+                        )
 
                 if job_id is not None:
                     try:
@@ -280,6 +321,19 @@ class StoreCoordinator:
                         doc_id=document_id,
                         error=str(exc),
                     )
+
+            # Delete archived file from object store
+            if self._object_store is not None:
+                doc = await self._doc_repo.get_by_id(document_id)
+                if doc and doc.s3_key:
+                    try:
+                        await self._object_store.delete(doc.s3_key)
+                    except Exception as exc:
+                        logger.warning(
+                            "S3 delete failed for {doc_id}: {error}",
+                            doc_id=document_id,
+                            error=str(exc),
+                        )
 
             try:
                 await self._enrichment_repo.delete_by_document(document_id)

@@ -22,6 +22,7 @@ from opiko.ingest.repositories.vector_store import (
     BaseVectorStore,
 )
 from opiko.shared.config import OpiKoSettings, qdrant_collection_name
+from opiko.shared.settings_resolver import SettingsResolver
 
 tracer = trace.get_tracer(__name__)
 
@@ -37,7 +38,7 @@ class EmbedJob:
         embedder: BaseEmbedder,
         chunk_repo: PgChunkRepo,
         vector_store: BaseVectorStore,
-        settings: OpiKoSettings,
+        settings: OpiKoSettings | SettingsResolver,
         doc_repo: PgDocumentRepo | None = None,
     ) -> None:
         self._embedder = embedder

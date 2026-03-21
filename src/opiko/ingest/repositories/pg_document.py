@@ -32,6 +32,7 @@ class PgDocumentRepo(PgRepoBase):
             source_type=model.source_type,
             original_filename=model.original_filename,
             file_size_bytes=model.file_size_bytes,
+            s3_key=model.s3_key,
             created_at=model.created_at,
             updated_at=model.updated_at,
         )
@@ -50,6 +51,7 @@ class PgDocumentRepo(PgRepoBase):
             source_type=doc.source_type,
             original_filename=doc.original_filename,
             file_size_bytes=doc.file_size_bytes,
+            s3_key=doc.s3_key,
         )
 
     async def create(
@@ -179,6 +181,21 @@ class PgDocumentRepo(PgRepoBase):
                 stmt = stmt.where(DocumentModel.collection == collection)
             result = await s.scalar(stmt)
             return result or 0
+
+    async def update_s3_key(
+        self,
+        id: uuid.UUID,
+        s3_key: str,
+        *,
+        session: AsyncSession | None = None,
+    ) -> None:
+        async with self._session_scope(session) as s:
+            stmt = (
+                update(DocumentModel)
+                .where(DocumentModel.id == id)
+                .values(s3_key=s3_key)
+            )
+            await s.execute(stmt)
 
     async def get_collections_by_ids(
         self,

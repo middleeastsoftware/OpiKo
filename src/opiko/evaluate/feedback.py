@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from opiko.evaluate.models import EvalResult
 from opiko.shared.config import OpiKoSettings
+from opiko.shared.settings_resolver import SettingsResolver
 
 # Mapping: (metric_name, target, is_inverted)
 # is_inverted=True means higher score = worse (hallucination)
@@ -23,7 +24,7 @@ class FeedbackAnalyzer:
     Pure computation — no I/O. Synchronous.
     """
 
-    def __init__(self, settings: OpiKoSettings) -> None:
+    def __init__(self, settings: OpiKoSettings | SettingsResolver) -> None:
         self._thresholds: dict[str, float] = {
             "context_precision": settings.evaluate_context_precision_threshold,
             "context_recall": settings.evaluate_context_recall_threshold,

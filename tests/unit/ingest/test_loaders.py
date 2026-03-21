@@ -142,13 +142,17 @@ class TestPdfLoader:
         mock_doc.__exit__ = MagicMock(return_value=False)
         mock_doc.__iter__ = MagicMock(return_value=iter([mock_page1, mock_page2]))
 
-        with patch("opiko.ingest.loaders.pdf.pymupdf.open", return_value=mock_doc):
+        with (
+            patch("opiko.ingest.loaders.pdf.pymupdf.open", return_value=mock_doc),
+            patch("opiko.ingest.loaders.pdf.Path.read_bytes", return_value=b"fake-pdf"),
+        ):
             loader = PdfLoader()
             doc = await loader.load("test.pdf")
 
         assert doc.content == "Page one content\n\nPage two content"
         assert doc.file_type == FileType.pdf
         assert doc.metadata == {"page_count": 2}
+        assert doc.raw_bytes == b"fake-pdf"
 
     @pytest.mark.asyncio
     async def test_load_pdf_skips_empty_pages(self) -> None:
@@ -162,7 +166,10 @@ class TestPdfLoader:
         mock_doc.__exit__ = MagicMock(return_value=False)
         mock_doc.__iter__ = MagicMock(return_value=iter([mock_page1, mock_page2]))
 
-        with patch("opiko.ingest.loaders.pdf.pymupdf.open", return_value=mock_doc):
+        with (
+            patch("opiko.ingest.loaders.pdf.pymupdf.open", return_value=mock_doc),
+            patch("opiko.ingest.loaders.pdf.Path.read_bytes", return_value=b"fake-pdf"),
+        ):
             loader = PdfLoader()
             doc = await loader.load("test.pdf")
 
@@ -204,13 +211,17 @@ class TestDocxLoader:
         mock_document.paragraphs = [mock_para1, mock_para2, mock_para3]
 
         docx_target = "opiko.ingest.loaders.docx.docx.Document"
-        with patch(docx_target, return_value=mock_document):
+        with (
+            patch(docx_target, return_value=mock_document),
+            patch("opiko.ingest.loaders.docx.Path.read_bytes", return_value=b"fake-docx"),
+        ):
             loader = DocxLoader()
             doc = await loader.load("test.docx")
 
         assert doc.content == "Introduction\n\nSome body text."
         assert doc.file_type == FileType.docx
         assert doc.metadata == {"headings": ["Introduction"]}
+        assert doc.raw_bytes == b"fake-docx"
 
 
 class TestUrlLoader:

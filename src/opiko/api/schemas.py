@@ -286,6 +286,14 @@ class DocumentSummary(BaseModel):
         None,
         description="File size in bytes.",
     )
+    s3_key: str | None = Field(
+        None,
+        description="S3 key of the archived original file.",
+    )
+    has_archived_file: bool = Field(
+        False,
+        description="Whether the original file is archived in object storage.",
+    )
     created_at: datetime = Field(description="When the document was first ingested.")
     updated_at: datetime = Field(description="When the document was last updated.")
 
@@ -561,10 +569,141 @@ class CredentialValidateResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class SettingsResponse(BaseModel):
-    """Application settings with secrets masked."""
+class SettingValueInfo(BaseModel):
+    """A single setting's resolved value with its source."""
 
-    settings: dict[str, Any] = Field(description="Field name to (masked) value.")
+    value: Any = Field(description="Current resolved value (secrets masked).")
+    source: str = Field(
+        description="Where this value comes from: database, environment, or default.",
+        examples=["database", "environment", "default"],
+    )
+
+
+class SettingsResponse(BaseModel):
+    """Application settings with secrets masked and source info."""
+
+    settings: dict[str, SettingValueInfo] = Field(
+        description="Field name to resolved value with source."
+    )
+
+
+class SettingOverrideInfo(BaseModel):
+    """An overridable setting with its resolved value and source."""
+
+    key: str = Field(description="Setting key.")
+    value: Any = Field(description="Current resolved value.")
+    category: str = Field(
+        description="Setting category: safe, careful, or protected.",
+        examples=["safe", "careful", "protected"],
+    )
+    source: str = Field(
+        description="Value source: database, environment, or default.",
+    )
+    updated_at: datetime | None = Field(
+        None, description="Last override update time (if from database)."
+    )
+    updated_by: str | None = Field(
+        None, description="Who last set the override."
+    )
+
+
+class SettingsOverridesResponse(BaseModel):
+    """List of all overridable settings with resolved values."""
+
+    overrides: list[SettingOverrideInfo] = Field(
+        description="All overridable settings."
+    )
+
+
+class SettingWriteRequest(BaseModel):
+    """Request body for writing a setting override."""
+
+    key: str = Field(description="Setting key to override.")
+    value: Any = Field(description="New value for the setting.")
+    confirm: bool = Field(
+        False,
+        description=(
+            "Set to true to confirm a protected setting change. "
+            "Without confirm, protected writes return a preview."
+        ),
+    )
+    updated_by: str | None = Field(
+        None, description="Identifier of the person making the change."
+    )
+    reason: str | None = Field(
+        None, description="Reason for the change (recorded in audit log)."
+    )
+
+
+class SettingImpactAnalysis(BaseModel):
+    """Impact analysis for a protected setting change."""
+
+    affected_documents: int = Field(
+        ge=0, description="Number of documents affected."
+    )
+    affected_chunks: int = Field(
+        ge=0, description="Number of chunks affected."
+    )
+    description: str = Field(description="Human-readable impact description.")
+    requires_reprocessing: bool = Field(
+        description="Whether existing data needs reprocessing."
+    )
+
+
+class SettingWriteResponse(BaseModel):
+    """Result of writing a setting override."""
+
+    key: str = Field(description="Setting key.")
+    old_value: Any = Field(description="Previous value.")
+    new_value: Any = Field(description="New value.")
+    category: str = Field(description="Setting category.")
+    warning: str | None = Field(
+        None, description="Warning message for careful/protected settings."
+    )
+    impact: SettingImpactAnalysis | None = Field(
+        None, description="Impact analysis (protected settings only)."
+    )
+
+
+class SettingPreviewResponse(BaseModel):
+    """Preview of a protected setting change (no write performed)."""
+
+    key: str = Field(description="Setting key.")
+    current_value: Any = Field(description="Current resolved value.")
+    proposed_value: Any = Field(description="Proposed new value.")
+    category: str = Field(description="Setting category.")
+    warning: str | None = Field(None, description="Warning message.")
+    impact: SettingImpactAnalysis = Field(description="Impact analysis.")
+
+
+class SettingDeleteResponse(BaseModel):
+    """Result of deleting a setting override."""
+
+    key: str = Field(description="Setting key.")
+    deleted: bool = Field(description="Whether an override was removed.")
+    reverted_to: Any = Field(
+        description="Value the setting reverted to (env or default)."
+    )
+
+
+class SettingAuditEntry(BaseModel):
+    """A single settings audit log entry."""
+
+    id: str = Field(description="Audit entry ID.")
+    key: str = Field(description="Setting key.")
+    old_value: Any = Field(description="Previous value.")
+    new_value: Any = Field(description="New value.")
+    category: str = Field(description="Setting category.")
+    changed_by: str | None = Field(None, description="Who made the change.")
+    reason: str | None = Field(None, description="Reason for the change.")
+    created_at: str | None = Field(None, description="When the change was made.")
+
+
+class SettingAuditResponse(BaseModel):
+    """Paginated audit log response."""
+
+    entries: list[SettingAuditEntry] = Field(description="Audit log entries.")
+    total: int = Field(ge=0, description="Total entries matching the query.")
 
 
 class ProviderStatus(BaseModel):

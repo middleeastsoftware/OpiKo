@@ -25,6 +25,7 @@ class DocxLoader(BaseLoader):
     async def load(self, source: str) -> Document:
         try:
             with tracer.start_as_current_span("ingest.load.docx"):
+                raw = await asyncio.to_thread(Path(source).read_bytes)
                 paragraphs, headings = await asyncio.to_thread(
                     self._extract_content, source
                 )
@@ -34,6 +35,7 @@ class DocxLoader(BaseLoader):
                     content,
                     FileType.docx,
                     metadata={"headings": headings},
+                    raw_bytes=raw,
                 )
         except LoaderError:
             raise

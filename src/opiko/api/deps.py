@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from opiko.ingest.db.connections import ConnectionManager
 from opiko.shared.config import OpiKoSettings
 from opiko.shared.credentials import CredentialResolver
+from opiko.shared.settings_resolver import SettingsResolver
 
 if TYPE_CHECKING:
     from opiko.evaluate.engine import EvalEngine
@@ -29,8 +30,14 @@ def get_settings(request: Request) -> OpiKoSettings:
     return cast(OpiKoSettings, request.app.state.settings)
 
 
+def get_settings_resolver(request: Request) -> SettingsResolver:
+    """Get the shared SettingsResolver from app state."""
+    return cast(SettingsResolver, request.app.state.settings_resolver)
+
+
 ConnDep = Annotated[ConnectionManager, Depends(get_connections)]
 SettingsDep = Annotated[OpiKoSettings, Depends(get_settings)]
+SettingsResolverDep = Annotated[SettingsResolver, Depends(get_settings_resolver)]
 
 
 def get_credential_resolver(
@@ -56,6 +63,7 @@ async def get_search_engine(
     conn: ConnDep,
     settings: SettingsDep,
     resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
 ) -> SearchEngine:
     """Build a SearchEngine wired to shared connections."""
     from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
@@ -88,7 +96,7 @@ async def get_search_engine(
         filter_builder=filter_builder,
         hydrator=hydrator,
         search_logger=search_logger,
-        settings=settings,
+        settings=settings_resolver,
     )
 
 
@@ -120,6 +128,7 @@ async def get_embed_job(
     conn: ConnDep,
     settings: SettingsDep,
     resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
 ) -> EmbedJob:
     """Build an EmbedJob wired to shared connections."""
     from opiko.ingest.embeddings.factory import get_embedder
@@ -137,7 +146,7 @@ async def get_embed_job(
         embedder=embedder,
         chunk_repo=chunk_repo,
         vector_store=vector_store,
-        settings=settings,
+        settings=settings_resolver,
         doc_repo=doc_repo,
     )
 
@@ -146,6 +155,7 @@ async def get_enrich_job(
     conn: ConnDep,
     settings: SettingsDep,
     resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
 ) -> EnrichJob:
     """Build an EnrichJob wired to shared connections."""
     from opiko.ingest.enrichment.scheduler import get_enrichers
@@ -161,7 +171,7 @@ async def get_enrich_job(
         enrichers=enrichers,
         chunk_repo=chunk_repo,
         enrichment_repo=enrichment_repo,
-        settings=settings,
+        settings=settings_resolver,
     )
 
 
@@ -169,6 +179,7 @@ async def get_eval_engine(
     conn: ConnDep,
     settings: SettingsDep,
     resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
 ) -> EvalEngine:
     """Build an EvalEngine wired to shared connections."""
     from opiko.evaluate.engine import EvalEngine as _EvalEngine
@@ -181,7 +192,7 @@ async def get_eval_engine(
     from opiko.generate.llm.factory import get_llm_client
 
     client = await get_llm_client(
-        model=settings.evaluate_judge_model,
+        model=settings_resolver.evaluate_judge_model,
         settings=settings,
         temperature=0.0,
         max_tokens=1024,
@@ -190,7 +201,7 @@ async def get_eval_engine(
     judge = JudgeLLM(client)
     ragas = RagasAdapter(judge)
     citation = CitationAccuracyMetric(judge)
-    feedback = FeedbackAnalyzer(settings)
+    feedback = FeedbackAnalyzer(settings_resolver)
     repo = PgEvalLogRepo(conn.pg_session_factory)
     eval_logger = EvalLogger(repo)
 
@@ -199,5 +210,5 @@ async def get_eval_engine(
         citation_metric=citation,
         feedback_analyzer=feedback,
         logger=eval_logger,
-        settings=settings,
+        settings=settings_resolver,
     )

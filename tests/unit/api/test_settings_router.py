@@ -9,8 +9,9 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from opiko.api.app import create_app
-from opiko.api.deps import get_connections, get_settings
+from opiko.api.deps import get_connections, get_settings, get_settings_resolver
 from opiko.shared.config import OpiKoSettings
+from opiko.shared.settings_resolver import SettingsResolver
 
 _VALID_FERNET_KEY = Fernet.generate_key().decode()
 
@@ -25,6 +26,12 @@ def _make_settings(**overrides) -> OpiKoSettings:
     return OpiKoSettings(**defaults)
 
 
+def _make_resolver(settings: OpiKoSettings | None = None) -> SettingsResolver:
+    if settings is None:
+        settings = _make_settings()
+    return SettingsResolver(settings, override_repo=None)
+
+
 @pytest.fixture
 def app():
     app = create_app()
@@ -32,8 +39,12 @@ def app():
     mock_conn.pg_session_factory = MagicMock()
     mock_conn.mongo_db = MagicMock()
     mock_conn.qdrant_client = MagicMock()
+    settings = _make_settings()
+    resolver = _make_resolver(settings)
+
     app.dependency_overrides[get_connections] = lambda: mock_conn
-    app.dependency_overrides[get_settings] = lambda: _make_settings()
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_settings_resolver] = lambda: resolver
     yield app
     app.dependency_overrides.clear()
 
@@ -49,32 +60,41 @@ class TestGetSettings:
         resp = client.get("/settings")
         assert resp.status_code == 200
         data = resp.json()["settings"]
-        assert data["pg_password"] == "********"
-        assert data["openai_api_key"] == "********"
-        assert data["credential_encryption_key"] == "********"
+        assert data["pg_password"]["value"] == "********"
+        assert data["openai_api_key"]["value"] == "********"
+        assert data["credential_encryption_key"]["value"] == "********"
 
     def test_null_secrets_return_null(self, app) -> None:
-        app.dependency_overrides[get_settings] = lambda: _make_settings(
+        settings = _make_settings(
             openai_api_key=None,
             cohere_api_key=None,
             anthropic_api_key=None,
             credential_encryption_key=None,
         )
+        resolver = _make_resolver(settings)
+        app.dependency_overrides[get_settings] = lambda: settings
+        app.dependency_overrides[get_settings_resolver] = lambda: resolver
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/settings")
         data = resp.json()["settings"]
-        assert data["openai_api_key"] is None
-        assert data["cohere_api_key"] is None
-        assert data["anthropic_api_key"] is None
-        assert data["credential_encryption_key"] is None
+        assert data["openai_api_key"]["value"] is None
+        assert data["cohere_api_key"]["value"] is None
+        assert data["anthropic_api_key"]["value"] is None
+        assert data["credential_encryption_key"]["value"] is None
 
     def test_non_secret_fields_visible(self, app) -> None:
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/settings")
         data = resp.json()["settings"]
-        assert data["pg_host"] == "localhost"
-        assert data["chunk_size"] == 512
-        assert data["embedding_provider"] == "openai"
+        assert data["pg_host"]["value"] == "localhost"
+        assert data["chunk_size"]["value"] == 512
+        assert data["embedding_provider"]["value"] == "openai"
+
+    def test_includes_source_field(self, app) -> None:
+        client = TestClient(app, raise_server_exceptions=False)
+        resp = client.get("/settings")
+        data = resp.json()["settings"]
+        assert data["pg_host"]["source"] in ("default", "environment")
 
 
 # ---------------------------------------------------------------------------

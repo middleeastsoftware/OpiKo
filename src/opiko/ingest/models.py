@@ -37,6 +37,8 @@ class Document(BaseModel):
     source_type: SourceType | None = None
     original_filename: str | None = None
     file_size_bytes: int | None = None
+    s3_key: str | None = None
+    raw_bytes: bytes | None = Field(default=None, exclude=True)
     created_at: datetime
     updated_at: datetime
 

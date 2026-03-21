@@ -114,6 +114,14 @@ class OpiKoSettings(BaseSettings):
     # Ollama
     ollama_api_base: str = "http://localhost:11434"
 
+    # Object Storage (S3-compatible)
+    object_store_enabled: bool = False
+    object_store_endpoint: str = "http://localhost:3900"
+    object_store_access_key: str = ""
+    object_store_secret_key: str = ""
+    object_store_bucket: str = "opiko-documents"
+    object_store_region: str = "garage"
+
     # Upload
     upload_dir: str | None = None
     max_upload_size_mb: int = 50

@@ -53,6 +53,7 @@ class BaseLoader(abc.ABC):
         file_type: FileType,
         *,
         metadata: dict[str, object] | None = None,
+        raw_bytes: bytes | None = None,
     ) -> Document:
         """Build a Document with generated id, hash, and timestamps."""
         now = datetime.now(UTC)
@@ -64,6 +65,7 @@ class BaseLoader(abc.ABC):
             content_hash=self._compute_hash(content),
             metadata=metadata or {},
             status=DocumentStatus.pending,
+            raw_bytes=raw_bytes,
             created_at=now,
             updated_at=now,
         )

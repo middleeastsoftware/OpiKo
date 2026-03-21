@@ -27,6 +27,9 @@ def mock_conn() -> MagicMock:
     # Qdrant: get_collections is async
     conn.qdrant_client.get_collections = AsyncMock(return_value=[])
 
+    # Object store: disabled by default
+    conn.object_store = None
+
     return conn
 
 
