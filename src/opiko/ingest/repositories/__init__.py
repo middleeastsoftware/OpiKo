@@ -6,6 +6,7 @@ from opiko.ingest.repositories.pg_base import PgRepoBase
 from opiko.ingest.repositories.pg_chunk import PgChunkRepo
 from opiko.ingest.repositories.pg_document import PgDocumentRepo
 from opiko.ingest.repositories.pg_job import PgJobRepo
+from opiko.ingest.repositories.vector_factory import create_vector_store
 from opiko.ingest.repositories.vector_store import BaseVectorStore, QdrantVectorStore
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "PgJobRepo",
     "PgRepoBase",
     "QdrantVectorStore",
+    "create_vector_store",
 ]

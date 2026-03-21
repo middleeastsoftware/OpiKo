@@ -127,3 +127,31 @@ async def get_provider_status(
         )
 
     return ProviderStatusResponse(providers=statuses)
+
+
+@router.get(
+    "/vector-stores",
+    summary="List supported vector store providers",
+    description=(
+        "Return all supported vector store backends with their current "
+        "availability status."
+    ),
+)
+async def list_vector_stores() -> dict[str, Any]:
+    """List supported vector store providers."""
+    return {
+        "providers": [
+            {"id": "qdrant", "label": "Qdrant", "status": "available"},
+            {"id": "pinecone", "label": "Pinecone", "status": "available"},
+            {"id": "pgvector", "label": "pgvector", "status": "available"},
+            {"id": "weaviate", "label": "Weaviate", "status": "available"},
+            {"id": "chroma", "label": "Chroma", "status": "available"},
+            {"id": "milvus", "label": "Milvus", "status": "coming_soon"},
+            {"id": "redis", "label": "Redis", "status": "coming_soon"},
+            {
+                "id": "elasticsearch",
+                "label": "Elasticsearch",
+                "status": "coming_soon",
+            },
+        ]
+    }
