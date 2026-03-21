@@ -34,11 +34,15 @@ def create_default_registry() -> LoaderRegistry:
     from opiko.ingest.loaders.docx import DocxLoader
     from opiko.ingest.loaders.markdown import MarkdownLoader
     from opiko.ingest.loaders.pdf import PdfLoader
+    from opiko.ingest.loaders.pptx import PptxLoader
+    from opiko.ingest.loaders.xlsx import XlsxLoader
     from opiko.ingest.loaders.url import UrlLoader
 
     registry = LoaderRegistry()
     registry.register(PdfLoader())
     registry.register(DocxLoader())
+    registry.register(PptxLoader())
+    registry.register(XlsxLoader())
     registry.register(MarkdownLoader())
     registry.register(UrlLoader())
 

@@ -52,10 +52,13 @@ class FileType(enum.StrEnum):
 
     pdf = "pdf"
     docx = "docx"
+    pptx = "pptx"
+    xlsx = "xlsx"
     markdown = "markdown"
     txt = "txt"
     html = "html"
     url = "url"
+    csv = "csv"
 
 
 class EmbeddingStatus(enum.StrEnum):

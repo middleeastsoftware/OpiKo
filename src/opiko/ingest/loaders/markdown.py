@@ -16,6 +16,13 @@ _EXT_MAP: dict[str, FileType] = {
     ".txt": FileType.txt,
     ".html": FileType.html,
     ".htm": FileType.html,
+    ".csv": FileType.csv,
+    ".json": FileType.txt,
+    ".xml": FileType.txt,
+    ".yaml": FileType.txt,
+    ".yml": FileType.txt,
+    ".rst": FileType.txt,
+    ".log": FileType.txt,
 }
 
 
