@@ -20,6 +20,7 @@ from opiko.api.deps import (
     ConnDep,
     ResolverDep,
     SettingsDep,
+    SettingsResolverDep,
     get_embed_job,
     get_enrich_job,
     get_ingest_pipeline,
@@ -168,6 +169,8 @@ async def ingest_content(
 )
 async def upload_file(
     handler: UploadHandlerDep,
+    settings_resolver: SettingsResolverDep,
+    conn: ConnDep,
     file: Annotated[UploadFile, File(...)],
     collection: Annotated[str, Form()] = "default",
     profile: Annotated[str | None, Form()] = None,
@@ -182,11 +185,32 @@ async def upload_file(
     if profile:
         source_profile = load_profile(profile)
 
+    # Fetch collection-level chunking settings so uploads respect them
+    chunking_override = None
+    try:
+        effective = await settings_resolver.get_effective_for_collection(
+            collection, conn.pg_session_factory
+        )
+        chunking_strategy = effective.get("chunking_strategy")
+        chunk_size = effective.get("chunk_size")
+        chunk_overlap = effective.get("chunk_overlap")
+        if chunking_strategy or chunk_size or chunk_overlap:
+            chunking_override = {}
+            if chunking_strategy:
+                chunking_override["strategy"] = chunking_strategy
+            if chunk_size is not None:
+                chunking_override["chunk_size"] = int(chunk_size)
+            if chunk_overlap is not None:
+                chunking_override["chunk_overlap"] = int(chunk_overlap)
+    except Exception:
+        pass  # Fall back to defaults if settings can't be fetched
+
     report = await handler.handle_upload(
         filename,
         content,
         collection=collection,
         profile=source_profile,
+        chunking_override=chunking_override,
     )
     return UploadResponse(
         report=IngestReportResponse(**report.model_dump()),

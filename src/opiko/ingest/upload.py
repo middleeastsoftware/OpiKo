@@ -36,6 +36,7 @@ class UploadHandler:
         *,
         collection: str = "default",
         profile: SourceProfile | None = None,
+        chunking_override: dict[str, object] | None = None,
     ) -> IngestReport:
         """Validate, save to temp, run pipeline, and cleanup."""
         self._validate_file(filename, len(content))
@@ -48,6 +49,7 @@ class UploadHandler:
                 source_type=SourceType.upload,
                 original_filename=filename,
                 file_size_bytes=len(content),
+                chunking_override=chunking_override,
             )
         finally:
             self._cleanup(tmp_path)
@@ -58,6 +60,7 @@ class UploadHandler:
         *,
         collection: str = "default",
         profile: SourceProfile | None = None,
+        chunking_override: dict[str, object] | None = None,
     ) -> list[IngestReport]:
         """Process multiple files, collecting all reports."""
         reports: list[IngestReport] = []
@@ -68,6 +71,7 @@ class UploadHandler:
                     content,
                     collection=collection,
                     profile=profile,
+                    chunking_override=chunking_override,
                 )
                 reports.append(report)
             except Exception as exc:
