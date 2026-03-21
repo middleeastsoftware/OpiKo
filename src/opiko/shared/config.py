@@ -77,6 +77,7 @@ class OpiKoSettings(BaseSettings):
     embedding_dimensions: int = 1536
     embedding_batch_size: int = 100
     openai_api_key: str | None = None
+    openai_api_base: str | None = None  # Override base URL (e.g., gateway proxy)
     cohere_api_key: str | None = None
 
     # Credentials

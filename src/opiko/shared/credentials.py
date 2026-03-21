@@ -32,7 +32,7 @@ PROVIDER_ENV_REGISTRY: dict[str, str | None] = {
 # Provider name → settings field holding the base URL.
 # None means the provider uses its default endpoint.
 PROVIDER_BASE_URL_REGISTRY: dict[str, str | None] = {
-    "openai": None,
+    "openai": "openai_api_base",
     "cohere": None,
     "anthropic": None,
     "azure": "azure_openai_api_base",
