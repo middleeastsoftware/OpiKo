@@ -66,8 +66,25 @@ class IngestPipeline:
     def _get_chunker(
         self,
         profile: SourceProfile | None,
+        chunking_override: dict[str, object] | None = None,
     ) -> BaseChunker:
-        """Return profile-specific chunker or the default."""
+        """Return override / profile-specific chunker or the default.
+
+        Resolution order:
+          1. Explicit ``chunking_override`` dict (per-request from Saga)
+          2. Profile chunking config
+          3. Default chunker (from settings)
+        """
+        if chunking_override:
+            from opiko.ingest.chunking.factory import get_chunker
+            from opiko.ingest.models import ChunkingConfig
+
+            chunker_config = ChunkingConfig(
+                strategy=chunking_override.get("strategy", "recursive"),
+                chunk_size=chunking_override.get("chunk_size", 512),
+                chunk_overlap=chunking_override.get("chunk_overlap", 50),
+            )
+            return get_chunker(config=chunker_config)
         if profile is not None and profile.chunking is not None:
             from opiko.ingest.chunking.factory import get_chunker
 
@@ -92,6 +109,8 @@ class IngestPipeline:
         source_type: SourceType | None = None,
         original_filename: str | None = None,
         file_size_bytes: int | None = None,
+        embedding_override: dict[str, object] | None = None,
+        chunking_override: dict[str, object] | None = None,
     ) -> IngestReport:
         """Run the ingest pipeline on *source*."""
         with tracer.start_as_current_span("ingest.pipeline.run"):
@@ -137,6 +156,8 @@ class IngestPipeline:
                         source_type=resolved_source_type,
                         original_filename=original_filename,
                         file_size_bytes=file_size_bytes,
+                        embedding_override=embedding_override,
+                        chunking_override=chunking_override,
                     )
                     if result == "succeeded":
                         succeeded += 1
@@ -206,6 +227,8 @@ class IngestPipeline:
         source_type: SourceType | None = None,
         original_filename: str | None = None,
         file_size_bytes: int | None = None,
+        embedding_override: dict[str, object] | None = None,
+        chunking_override: dict[str, object] | None = None,
     ) -> str | IngestError:
         """Process a single source. Returns 'succeeded'/'skipped' or error."""
         try:
@@ -223,7 +246,7 @@ class IngestPipeline:
                 )
                 return "skipped"
 
-            chunker = self._get_chunker(profile)
+            chunker = self._get_chunker(profile, chunking_override)
             chunks = await chunker.chunk(doc)
 
             update: dict[str, object] = {
@@ -241,10 +264,16 @@ class IngestPipeline:
 
             doc = doc.model_copy(update=update)
 
+            # Attach embedding override to metadata so downstream embed
+            # jobs can honour per-request embedding configuration.
+            ingest_metadata = dict(doc.metadata)
+            if embedding_override:
+                ingest_metadata["_embedding_override"] = embedding_override
+
             await self._coordinator.ingest_document(
                 doc,
                 chunks,
-                doc.metadata,
+                ingest_metadata,
             )
 
             await self._doc_repo.update_status(

@@ -15,20 +15,31 @@ if TYPE_CHECKING:
 async def get_embedder(
     settings: OpiKoSettings,
     resolver: CredentialResolver | None = None,
+    *,
+    provider_override: str | None = None,
+    model_override: str | None = None,
+    dimensions_override: int | None = None,
+    credential_name_override: str | None = None,
 ) -> BaseEmbedder:
-    """Create an embedder based on settings.
+    """Create an embedder based on settings with optional per-request overrides.
 
     Key resolution is delegated to the ``CredentialResolver``
     (DB → env → error).  When no resolver is provided, an env-only
     instance is created automatically.
+
+    Override parameters, when provided, take precedence over values
+    from ``settings``.  This allows Saga to pass per-request embedding
+    configuration without mutating global settings.
     """
     if resolver is None:
         from opiko.shared.credentials import CredentialResolver as _CR
 
         resolver = _CR(settings)
 
-    provider = settings.embedding_provider
-    cred_name = settings.embedding_credential_name
+    provider = provider_override or settings.embedding_provider
+    model = model_override or settings.embedding_model
+    dims = dimensions_override or settings.embedding_dimensions
+    cred_name = credential_name_override or settings.embedding_credential_name
 
     if provider == "openai":
         try:
@@ -42,8 +53,8 @@ async def get_embedder(
 
         return OpenAIEmbedder(
             api_key=cred.api_key,
-            model=settings.embedding_model,
-            dims=settings.embedding_dimensions,
+            model=model,
+            dims=dims,
             base_url=cred.base_url,
         )
 
@@ -59,8 +70,8 @@ async def get_embedder(
 
         return CohereEmbedder(
             api_key=cred.api_key,
-            model=settings.embedding_model,
-            dims=settings.embedding_dimensions,
+            model=model,
+            dims=dims,
         )
 
     if provider == "local":
@@ -69,8 +80,8 @@ async def get_embedder(
         )
 
         return LocalEmbedder(
-            model=settings.embedding_model,
-            dims=settings.embedding_dimensions,
+            model=model,
+            dims=dims,
         )
 
     msg = f"Unknown embedding provider: {provider!r}"

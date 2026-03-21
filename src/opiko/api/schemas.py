@@ -63,6 +63,56 @@ class HealthResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Ingest — Per-request overrides
+# ---------------------------------------------------------------------------
+
+
+class EmbeddingOverride(BaseModel):
+    """Per-request embedding config overrides from Saga."""
+
+    provider: str | None = Field(
+        None,
+        description="Embedding provider name.",
+        examples=["openai", "cohere", "voyage", "ollama", "huggingface"],
+    )
+    model: str | None = Field(
+        None,
+        description="Embedding model name.",
+        examples=["text-embedding-3-small"],
+    )
+    dimensions: int | None = Field(
+        None,
+        description="Embedding dimensions.",
+        examples=[1536],
+    )
+    credential_name: str | None = Field(
+        None,
+        description="Credential name to use for API key resolution.",
+        examples=["default", "prod-key"],
+    )
+
+
+class ChunkingOverride(BaseModel):
+    """Per-request chunking config overrides from Saga."""
+
+    strategy: str | None = Field(
+        None,
+        description="Chunking strategy.",
+        examples=["recursive", "semantic", "fixed", "sentence", "paragraph", "markdown"],
+    )
+    chunk_size: int | None = Field(
+        None,
+        description="Maximum chunk size in tokens.",
+        examples=[512],
+    )
+    chunk_overlap: int | None = Field(
+        None,
+        description="Chunk overlap in tokens.",
+        examples=[50],
+    )
+
+
+# ---------------------------------------------------------------------------
 # Ingest — Requests
 # ---------------------------------------------------------------------------
 
@@ -96,6 +146,18 @@ class IngestRunRequest(BaseModel):
         None,
         description="Named source profile for custom chunking/enrichment settings.",
         examples=["legal_docs", "web_content"],
+    )
+    embedding: EmbeddingOverride | None = Field(
+        None,
+        description="Per-request embedding config overrides.",
+    )
+    chunking: ChunkingOverride | None = Field(
+        None,
+        description="Per-request chunking config overrides.",
+    )
+    credentials: dict[str, str] | None = Field(
+        None,
+        description="Per-request credential overrides (e.g. provider API keys).",
     )
 
 
@@ -136,6 +198,18 @@ class IngestContentRequest(BaseModel):
         None,
         description="Named source profile for custom chunking/enrichment settings.",
         examples=["legal_docs", "web_content"],
+    )
+    embedding: EmbeddingOverride | None = Field(
+        None,
+        description="Per-request embedding config overrides.",
+    )
+    chunking: ChunkingOverride | None = Field(
+        None,
+        description="Per-request chunking config overrides.",
+    )
+    credentials: dict[str, str] | None = Field(
+        None,
+        description="Per-request credential overrides (e.g. provider API keys).",
     )
 
 

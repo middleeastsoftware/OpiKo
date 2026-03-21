@@ -18,6 +18,7 @@ from fastapi import (
 
 from opiko.api.deps import (
     ConnDep,
+    ResolverDep,
     SettingsDep,
     get_embed_job,
     get_enrich_job,
@@ -68,15 +69,26 @@ EnrichJobDep = Annotated[Any, Depends(get_enrich_job)]
 async def ingest_run(
     body: IngestRunRequest,
     pipeline: PipelineDep,
+    resolver: ResolverDep,
 ) -> IngestReportResponse:
     """Run the ingest pipeline on a source."""
     from opiko.shared.profiles import load_profile
+
+    # Apply per-request credential overrides if provided.
+    if body.credentials:
+        resolver = resolver.with_overrides(body.credentials)
 
     profile = None
     if body.profile:
         profile = load_profile(body.profile)
 
-    report = await pipeline.run(body.source, profile, collection=body.collection)
+    report = await pipeline.run(
+        body.source,
+        profile,
+        collection=body.collection,
+        embedding_override=body.embedding.model_dump(exclude_none=True) if body.embedding else None,
+        chunking_override=body.chunking.model_dump(exclude_none=True) if body.chunking else None,
+    )
     return IngestReportResponse(**report.model_dump())
 
 
@@ -95,12 +107,17 @@ async def ingest_run(
 async def ingest_content(
     req: IngestContentRequest,
     pipeline: PipelineDep,
+    resolver: ResolverDep,
 ) -> IngestReportResponse:
     """Ingest inline text content directly."""
     import os
     import tempfile
 
     from opiko.shared.profiles import load_profile
+
+    # Apply per-request credential overrides if provided.
+    if req.credentials:
+        resolver = resolver.with_overrides(req.credentials)
 
     suffix = ".txt"
     if req.filename:
@@ -120,7 +137,11 @@ async def ingest_content(
 
     try:
         report = await pipeline.run(
-            temp_path, profile, collection=req.collection
+            temp_path,
+            profile,
+            collection=req.collection,
+            embedding_override=req.embedding.model_dump(exclude_none=True) if req.embedding else None,
+            chunking_override=req.chunking.model_dump(exclude_none=True) if req.chunking else None,
         )
         return IngestReportResponse(**report.model_dump())
     finally:

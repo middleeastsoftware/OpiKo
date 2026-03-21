@@ -234,11 +234,18 @@ class StoreCoordinator:
         self,
         embedded_chunks: list[EmbeddedChunk],
         collection: str,
+        *,
+        vector_collection: str | None = None,
     ) -> int:
         """Write embedded chunks to Qdrant and update PG status.
 
         Processes in batches of write_batch_size. Failed batches are
         marked as failed in PG; processing continues to the next batch.
+
+        When *vector_collection* is provided it is used as the Qdrant
+        collection name instead of deriving one from settings.  This
+        allows per-request embedding model overrides to target the
+        correct collection.
 
         Returns the count of successfully written chunks.
         """
@@ -290,10 +297,13 @@ class StoreCoordinator:
     async def delete_document(
         self,
         document_id: uuid.UUID,
+        *,
+        vector_collection: str | None = None,
     ) -> None:
         """Delete a document and all related data from all stores.
 
-        Derives the Qdrant collection name internally from settings.
+        When *vector_collection* is provided it is used directly as the
+        Qdrant collection name; otherwise it is derived from settings.
         Order: fetch chunk IDs -> Qdrant delete -> Mongo enrichment delete ->
         Mongo metadata delete -> PG doc delete (cascades chunks).
         Each step is best-effort: failure logs a warning and continues.
@@ -303,7 +313,7 @@ class StoreCoordinator:
         ) as span:
             span.set_attribute("document_id", str(document_id))
 
-            collection = qdrant_collection_name(
+            collection = vector_collection or qdrant_collection_name(
                 self._settings.embedding_model,
             )
             chunks = await self._chunk_repo.get_by_document(document_id)
