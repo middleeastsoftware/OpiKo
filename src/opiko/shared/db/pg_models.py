@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for the settings override system."""
+"""SQLAlchemy ORM models for the settings override system and collection settings."""
 
 from __future__ import annotations
 
@@ -55,4 +55,21 @@ class SettingsAuditLogModel(Base):
 
     __table_args__ = (
         Index("ix_settings_audit_log_key_created", "key", "created_at"),
+    )
+
+
+class CollectionSettingModel(Base):
+    """Per-collection setting override stored in the database."""
+
+    __tablename__ = "collection_settings"
+
+    collection: Mapped[str] = mapped_column(String(255), primary_key=True)
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_collection_settings_collection", "collection"),
     )

@@ -875,3 +875,61 @@ class WatchResponse(BaseModel):
     collection: str = Field(description="Logical collection for ingested changes.")
     status: str = Field(description="Watcher status: running or stopped.")
     created_at: str = Field(description="ISO-8601 timestamp when the watcher was created.")
+
+
+# ---------------------------------------------------------------------------
+# Collection Settings
+# ---------------------------------------------------------------------------
+
+
+class CollectionSettingWrite(BaseModel):
+    """Request body for writing a single collection setting."""
+
+    key: str = Field(description="Setting key to override for this collection.")
+    value: Any = Field(description="New value for the setting.")
+
+
+class CollectionSettingsBatchWrite(BaseModel):
+    """Request body for writing multiple collection settings at once."""
+
+    settings: dict[str, Any] = Field(
+        description="Map of setting key to value.",
+    )
+
+
+class CollectionSettingsResponse(BaseModel):
+    """Collection settings with effective (merged) values."""
+
+    collection: str = Field(description="Collection name.")
+    settings: dict[str, Any] = Field(
+        description="Collection-level overrides only.",
+    )
+    effective: dict[str, Any] = Field(
+        description=(
+            "Effective settings: collection overrides merged on top of global."
+        ),
+    )
+
+
+class CollectionSettingWriteResponse(BaseModel):
+    """Result of writing a single collection setting."""
+
+    collection: str = Field(description="Collection name.")
+    key: str = Field(description="Setting key.")
+    value: Any = Field(description="Validated value that was stored.")
+
+
+class CollectionSettingsBatchWriteResponse(BaseModel):
+    """Result of writing multiple collection settings."""
+
+    collection: str = Field(description="Collection name.")
+    settings: dict[str, Any] = Field(
+        description="Validated settings that were stored.",
+    )
+
+
+class CollectionSettingDeleteResponse(BaseModel):
+    """Result of deleting a collection setting."""
+
+    message: str = Field(description="Confirmation message.")
+    key: str = Field(description="Setting key that was removed.")

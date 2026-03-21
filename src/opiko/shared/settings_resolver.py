@@ -10,6 +10,8 @@ from loguru import logger
 from opiko.shared.settings_registry import OVERRIDABLE_SETTINGS
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
     from opiko.shared.config import OpiKoSettings
     from opiko.shared.repositories.pg_settings import PgSettingsOverrideRepo
 
@@ -113,3 +115,43 @@ class SettingsResolver:
         """Return a copy of the current override cache."""
         cache: dict[str, Any] = object.__getattribute__(self, "_cache")
         return dict(cache)
+
+    async def get_effective_for_collection(
+        self,
+        collection: str,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> dict[str, Any]:
+        """Get settings with collection overrides applied.
+
+        Resolution chain: collection settings -> global DB overrides ->
+        environment -> code defaults.
+        """
+        from opiko.shared.repositories.pg_collection_settings import (
+            PgCollectionSettingsRepo,
+        )
+
+        # Start with all overridable settings resolved through the normal chain
+        effective: dict[str, Any] = {}
+        for key in OVERRIDABLE_SETTINGS:
+            effective[key] = self.get(key)
+
+        # Layer collection-specific overrides on top
+        repo = PgCollectionSettingsRepo(session_factory)
+        collection_overrides = await repo.get_all(collection)
+        effective.update(collection_overrides)
+
+        return effective
+
+    def resolve(
+        self,
+        key: str,
+        collection_overrides: dict[str, Any] | None = None,
+    ) -> Any:
+        """Resolve a single setting key with optional collection overrides.
+
+        If *collection_overrides* is provided and contains *key*, that value
+        wins. Otherwise the normal global resolution chain applies.
+        """
+        if collection_overrides and key in collection_overrides:
+            return collection_overrides[key]
+        return self.get(key)

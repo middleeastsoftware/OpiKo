@@ -94,6 +94,13 @@ TAG_METADATA = [
         "name": "watch",
         "description": "Manage file system watchers for continuous ingestion.",
     },
+    {
+        "name": "collection-settings",
+        "description": (
+            "Per-collection settings — override global settings at the "
+            "collection level for embedding, chunking, retrieval, etc."
+        ),
+    },
 ]
 
 
@@ -212,6 +219,7 @@ def create_app() -> FastAPI:
     # -- Routers --
 
     from opiko.api.routers import (
+        collection_settings,
         credentials,
         evaluate,
         health,
@@ -234,5 +242,10 @@ def create_app() -> FastAPI:
         tags=["settings-overrides"],
     )
     app.include_router(watch.router, prefix="/ingest", tags=["watch"])
+    app.include_router(
+        collection_settings.router,
+        prefix="/collections",
+        tags=["collection-settings"],
+    )
 
     return app
