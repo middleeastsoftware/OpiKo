@@ -9,20 +9,49 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from loguru import logger
 
-from opiko.api.deps import ConnDep, RefineDep, SettingsDep, get_search_engine
+from opiko.api.deps import (
+    ConnDep,
+    PreRetrieveDep,
+    RefineDep,
+    RouterDep,
+    SettingsDep,
+    get_search_engine_or_hybrid,
+)
 from opiko.api.schemas import (
     ErrorResponse,
+    RouteDecisionSchema,
     SearchLogDetail,
     SearchLogSummary,
     SearchRequest,
     SearchResultItem,
     SearchResultResponse,
 )
-from opiko.retrieve.models import SearchFilters, SearchQuery
+from opiko.retrieve.models import SearchFilters, SearchQuery, SearchResponse
 
 router = APIRouter()
 
-EngineDep = Annotated[Any, Depends(get_search_engine)]
+EngineDep = Annotated[Any, Depends(get_search_engine_or_hybrid)]
+
+
+def _build_result_items(response: SearchResponse) -> list[SearchResultItem]:
+    """Build API result items from a raw SearchResponse."""
+    return [
+        SearchResultItem(
+            chunk_id=r.chunk_id,
+            document_id=r.document_id,
+            score=r.score,
+            content=r.content,
+            chunk_index=r.chunk_index,
+            section_title=r.section_title,
+            page_number=r.page_number,
+            source=r.source,
+            file_type=r.file_type,
+            summary=r.summary,
+            entities=r.entities,
+            keywords=r.keywords,
+        )
+        for r in response.results
+    ]
 
 
 @router.post(
@@ -42,6 +71,8 @@ async def search(
     body: SearchRequest,
     engine: EngineDep,
     refine_pipeline: RefineDep,
+    pre_retrieve: PreRetrieveDep,
+    query_router: RouterDep,
     request: Request,
     settings: SettingsDep,
 ) -> SearchResultResponse:
@@ -50,11 +81,133 @@ async def search(
     if body.filters:
         filters = SearchFilters(**body.filters.model_dump())
 
+    # --- Query routing ---
+    route_decision_schema: RouteDecisionSchema | None = None
+    routed_collection: str | None = None
+
+    if query_router is not None:
+        try:
+            decision = await query_router.route(body.query)
+            route_decision_schema = RouteDecisionSchema(
+                strategy=decision.strategy,
+                confidence=decision.confidence,
+                collection=decision.collection,
+                reasoning=decision.reasoning,
+            )
+            if decision.collection:
+                routed_collection = decision.collection
+        except Exception:
+            logger.opt(exception=True).warning(
+                "Query routing failed, proceeding with defaults"
+            )
+
+    # --- Pre-retrieval query transformation ---
+    search_text = body.query
+    original_query: str | None = None
+    pre_retrieve_latency = 0.0
+
+    if pre_retrieve is not None:
+        try:
+            transform_result = await pre_retrieve.run(body.query)
+            pre_retrieve_latency = transform_result.latency_ms
+
+            if transform_result.queries:
+                # Multi-query: run parallel searches and merge via RRF
+                if len(transform_result.queries) > 1:
+                    effective_collection = body.collection or routed_collection
+                    search_tasks = [
+                        asyncio.wait_for(
+                            engine.search(
+                                SearchQuery(
+                                    text=tq.transformed_text,
+                                    top_k=body.top_k,
+                                    score_threshold=body.score_threshold,
+                                    collection=effective_collection,
+                                    filters=filters,
+                                )
+                            ),
+                            timeout=settings.api_request_timeout,
+                        )
+                        for tq in transform_result.queries
+                    ]
+                    responses = await asyncio.gather(*search_tasks)
+
+                    from opiko.shared.rrf import reciprocal_rank_fusion
+
+                    ranked_lists = [
+                        [(r.chunk_id, r.score) for r in resp.results]
+                        for resp in responses
+                    ]
+                    merged_scores = dict(reciprocal_rank_fusion(ranked_lists))
+
+                    # Collect all unique results keyed by chunk_id
+                    results_by_id: dict[uuid.UUID, Any] = {}
+                    for resp in responses:
+                        for r in resp.results:
+                            if r.chunk_id not in results_by_id:
+                                results_by_id[r.chunk_id] = r
+
+                    # Sort by RRF score and build items
+                    sorted_ids = sorted(
+                        merged_scores.keys(),
+                        key=lambda cid: merged_scores[cid],
+                        reverse=True,
+                    )
+                    # Respect top_k
+                    effective_top_k = body.top_k or settings.retrieve_top_k
+                    sorted_ids = sorted_ids[:effective_top_k]
+
+                    merged_items: list[SearchResultItem] = []
+                    for cid in sorted_ids:
+                        r = results_by_id[cid]
+                        merged_items.append(
+                            SearchResultItem(
+                                chunk_id=r.chunk_id,
+                                document_id=r.document_id,
+                                score=merged_scores[cid],
+                                content=r.content,
+                                chunk_index=r.chunk_index,
+                                section_title=r.section_title,
+                                page_number=r.page_number,
+                                source=r.source,
+                                file_type=r.file_type,
+                                summary=r.summary,
+                                entities=r.entities,
+                                keywords=r.keywords,
+                            )
+                        )
+
+                    first_resp = responses[0]
+                    total_latency = (
+                        max(resp.latency_ms for resp in responses)
+                        + pre_retrieve_latency
+                    )
+                    return SearchResultResponse(
+                        query_id=first_resp.query_id,
+                        query_text=body.query,
+                        original_query=body.query,
+                        route_decision=route_decision_schema,
+                        results=merged_items,
+                        total_results=len(merged_items),
+                        latency_ms=total_latency,
+                        collection=first_resp.collection,
+                        top_k=effective_top_k,
+                        score_threshold=first_resp.score_threshold,
+                    )
+
+                # Single rewritten query
+                original_query = body.query
+                search_text = transform_result.queries[0].transformed_text
+        except Exception:
+            logger.opt(exception=True).warning(
+                "Pre-retrieve pipeline failed, using original query"
+            )
+
     query = SearchQuery(
-        text=body.query,
+        text=search_text,
         top_k=body.top_k,
         score_threshold=body.score_threshold,
-        collection=body.collection,
+        collection=body.collection or routed_collection,
         filters=filters,
     )
     try:
@@ -98,9 +251,11 @@ async def search(
             return SearchResultResponse(
                 query_id=response.query_id,
                 query_text=response.query_text,
+                original_query=original_query,
+                route_decision=route_decision_schema,
                 results=refined_items,
                 total_results=len(refined_items),
-                latency_ms=response.latency_ms + refine_result.latency_ms,
+                latency_ms=response.latency_ms + refine_result.latency_ms + pre_retrieve_latency,
                 collection=response.collection,
                 top_k=response.top_k,
                 score_threshold=response.score_threshold,
@@ -110,7 +265,11 @@ async def search(
                 "Refine pipeline failed, returning raw results"
             )
 
-    return SearchResultResponse(**response.model_dump())
+    return SearchResultResponse(
+        **response.model_dump(),
+        original_query=original_query,
+        route_decision=route_decision_schema,
+    )
 
 
 @router.get(

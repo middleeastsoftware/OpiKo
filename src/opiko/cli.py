@@ -6,6 +6,7 @@ import asyncio
 
 import click
 
+from opiko import __version__
 from opiko.ingest.db.connections import ConnectionManager
 from opiko.shared.config import OpiKoSettings, get_settings
 from opiko.shared.credentials import CredentialResolver
@@ -27,10 +28,41 @@ def _build_resolver(
     return CredentialResolver(settings, repo)
 
 
-@click.group()
+_BANNER_ART = r"""
+   ____        _ _  __
+  / __ \      (_) |/ /
+ | |  | |_ __  _| ' / ___
+ | |  | | '_ \| |  < / _ \
+ | |__| | |_) | | . \ (_) |
+  \____/| .__/|_|_|\_\___/
+        | |
+        |_|
+"""
+
+
+def _format_banner() -> str:
+    art = click.style(_BANNER_ART.rstrip(), fg="cyan", bold=True)
+    subtitle = click.style(
+        f"  Modular RAG System — v{__version__}", fg="bright_black"
+    )
+    return f"{art}\n{subtitle}\n"
+
+
+class BannerGroup(click.Group):
+    def format_help(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        formatter.write(_format_banner())
+        super().format_help(ctx, formatter)
+
+
+@click.group(cls=BannerGroup, invoke_without_command=True)
 @click.version_option(package_name="opiko")
-def cli() -> None:
+@click.pass_context
+def cli(ctx: click.Context) -> None:
     """OpiKo — Modular RAG System."""
+    if ctx.invoked_subcommand is None:
+        click.echo(ctx.get_help())
+    else:
+        click.echo(_format_banner())
 
 
 @cli.group()
@@ -750,7 +782,7 @@ async def _run_search(
 
         embedder = await get_query_embedder(settings, resolver=resolver)
         filter_builder = FilterBuilder(doc_repo, metadata_repo)
-        hydrator = ResultHydrator(chunk_repo, enrichment_repo)
+        hydrator = ResultHydrator(chunk_repo, enrichment_repo, settings=settings)
         search_logger = SearchLogger(log_repo)
 
         engine = SearchEngine(
@@ -1099,6 +1131,33 @@ def serve(host: str, port: int, reload: bool) -> None:
         port=port,
         reload=reload,
     )
+
+
+@cli.command("mcp-serve")
+@click.option(
+    "--transport",
+    default="stdio",
+    type=click.Choice(["stdio", "sse"]),
+    help="MCP transport: stdio (Claude Desktop) or sse (HTTP).",
+)
+@click.option("--host", default="0.0.0.0", help="SSE host.")
+@click.option("--port", default=8001, type=int, help="SSE port.")
+def mcp_serve(transport: str, host: str, port: int) -> None:
+    """Start OpiKo MCP server for AI agent integration.
+
+    STDIO transport (default) for Claude Desktop integration.
+    SSE transport for HTTP-based MCP clients.
+    """
+    # Import here to register all tools and resources
+    from opiko.mcp.server import mcp as mcp_server
+
+    import opiko.mcp.tools  # noqa: F401
+    import opiko.mcp.resources  # noqa: F401
+
+    if transport == "stdio":
+        mcp_server.run(transport="stdio")
+    else:
+        mcp_server.run(transport="sse", host=host, port=port)
 
 
 @ingest.command()

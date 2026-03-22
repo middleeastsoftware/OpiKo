@@ -65,6 +65,27 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "chunking_strategy": SettingCategory.protected,
     "chunk_size": SettingCategory.protected,
     "chunk_overlap": SettingCategory.protected,
+    "chunking_parent_child_enabled": SettingCategory.safe,
+    "chunking_parent_size": SettingCategory.safe,
+    "chunking_child_size": SettingCategory.safe,
+    "chunking_contextual_enabled": SettingCategory.safe,
+    "chunking_context_mode": SettingCategory.safe,
+    "retrieve_hybrid_enabled": SettingCategory.safe,
+    "retrieve_parent_expansion": SettingCategory.safe,
+    "refine_merge_enabled": SettingCategory.safe,
+    "refine_merge_max_distance": SettingCategory.safe,
+    "refine_entity_boost_enabled": SettingCategory.safe,
+    "refine_entity_boost_weight": SettingCategory.safe,
+    "refine_rerank_stages": SettingCategory.protected,
+    # Route
+    "route_enabled": SettingCategory.safe,
+    "route_provider": SettingCategory.safe,
+    "route_model": SettingCategory.careful,
+    # Pre-Retrieve
+    "pre_retrieve_enabled": SettingCategory.safe,
+    "pre_retrieve_strategy": SettingCategory.safe,
+    "pre_retrieve_model": SettingCategory.careful,
+    "pre_retrieve_max_queries": SettingCategory.safe,
 }
 
 OVERRIDABLE_SETTINGS: frozenset[str] = frozenset(SETTINGS_CATEGORIES)

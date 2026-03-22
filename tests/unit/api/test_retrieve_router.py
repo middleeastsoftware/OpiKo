@@ -10,7 +10,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from opiko.api.app import create_app
-from opiko.api.deps import get_connections, get_search_engine, get_settings
+from opiko.api.deps import (
+    get_connections,
+    get_pre_retrieve_pipeline,
+    get_query_router,
+    get_refine_pipeline,
+    get_search_engine_or_hybrid,
+    get_settings,
+    get_settings_resolver,
+)
 from opiko.retrieve.engine import SearchEngine
 from opiko.retrieve.models import EnrichedResult, SearchResponse
 from opiko.shared.config import OpiKoSettings
@@ -49,8 +57,16 @@ def app():
     mock_conn = MagicMock()
     mock_conn.pg_session_factory = MagicMock()
 
+    mock_refine = AsyncMock()
+    # Make refine pipeline raise so the router falls through to raw results
+    mock_refine.refine = AsyncMock(side_effect=Exception("no refine in test"))
+
     app.dependency_overrides[get_connections] = lambda: mock_conn
     app.dependency_overrides[get_settings] = lambda: _make_settings()
+    app.dependency_overrides[get_pre_retrieve_pipeline] = lambda: None
+    app.dependency_overrides[get_query_router] = lambda: None
+    app.dependency_overrides[get_refine_pipeline] = lambda: mock_refine
+    app.dependency_overrides[get_settings_resolver] = lambda: _make_settings()
     yield app
     app.dependency_overrides.clear()
 
@@ -61,7 +77,7 @@ class TestSearch:
         mock_engine = AsyncMock()
         mock_engine.search = AsyncMock(return_value=response_model)
 
-        app.dependency_overrides[get_search_engine] = lambda: mock_engine
+        app.dependency_overrides[get_search_engine_or_hybrid] = lambda: mock_engine
 
         client = TestClient(app, raise_server_exceptions=False)
         response = client.post(
@@ -79,7 +95,7 @@ class TestSearch:
         mock_engine = AsyncMock()
         mock_engine.search = AsyncMock(return_value=response_model)
 
-        app.dependency_overrides[get_search_engine] = lambda: mock_engine
+        app.dependency_overrides[get_search_engine_or_hybrid] = lambda: mock_engine
 
         client = TestClient(app, raise_server_exceptions=False)
         response = client.post(
@@ -229,7 +245,7 @@ class TestSearchEndToEnd:
             search_logger=search_logger,
             settings=settings,
         )
-        app.dependency_overrides[get_search_engine] = lambda: engine
+        app.dependency_overrides[get_search_engine_or_hybrid] = lambda: engine
 
         client = TestClient(app, raise_server_exceptions=False)
         response = client.post(
@@ -291,7 +307,7 @@ class TestSearchCreatesHistory:
             search_logger=search_logger,
             settings=settings,
         )
-        app.dependency_overrides[get_search_engine] = lambda: engine
+        app.dependency_overrides[get_search_engine_or_hybrid] = lambda: engine
 
         client = TestClient(app, raise_server_exceptions=False)
 

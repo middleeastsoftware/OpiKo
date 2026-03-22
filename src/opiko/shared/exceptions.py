@@ -61,5 +61,13 @@ class UploadError(OpikoError):
     """Raised when a file upload fails."""
 
 
+class RouteError(OpikoError):
+    """Raised when query routing fails."""
+
+
+class PreRetrieveError(OpikoError):
+    """Raised when a pre-retrieval transformation fails."""
+
+
 class SettingsError(OpikoError):
     """Raised when a settings override operation fails."""

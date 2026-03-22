@@ -7,6 +7,16 @@ import uuid
 from pydantic import BaseModel, ConfigDict
 
 
+class RerankStage(BaseModel):
+    """Configuration for a single stage in a multi-stage reranking pipeline."""
+
+    model_config = ConfigDict(frozen=True)
+
+    provider: str
+    model: str | None = None
+    top_n: int = 5
+
+
 class RankedChunk(BaseModel):
     """Output of the refine module — a chunk with final ranking."""
 
@@ -45,6 +55,11 @@ class RefineConfig(BaseModel):
     rerank_model: str | None = None
     top_n: int = 3
     rerank_threshold: float | None = None
+    merge_enabled: bool = False
+    merge_max_distance: int = 1
+    entity_boost_enabled: bool = False
+    entity_boost_weight: float = 0.1
+    rerank_stages: list[RerankStage] | None = None
     compress_enabled: bool = False
     compress_provider: str | None = None
     compress_model: str | None = None
@@ -63,4 +78,4 @@ class RefineResult(BaseModel):
     latency_ms: float
 
 
-__all__ = ["RankedChunk", "RefineConfig", "RefineResult"]
+__all__ = ["RankedChunk", "RefineConfig", "RefineResult", "RerankStage"]

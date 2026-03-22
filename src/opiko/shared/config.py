@@ -96,6 +96,11 @@ class OpiKoSettings(BaseSettings):
     chunking_strategy: str = "recursive"
     chunk_size: int = 512
     chunk_overlap: int = 50
+    chunking_parent_child_enabled: bool = False
+    chunking_parent_size: int = 2048
+    chunking_child_size: int = 256
+    chunking_contextual_enabled: bool = False
+    chunking_context_mode: str = "header"
 
     # Pipeline
     pipeline_concurrency: int = 4
@@ -137,12 +142,25 @@ class OpiKoSettings(BaseSettings):
     watch_poll_delay_ms: int = 300
     watch_shutdown_timeout: int = 30
 
+    # Route
+    route_enabled: bool = False
+    route_provider: str = "rule"
+    route_model: str = "gpt-4o-mini"
+
+    # Pre-Retrieve
+    pre_retrieve_enabled: bool = False
+    pre_retrieve_strategy: str = "rewrite"
+    pre_retrieve_model: str = "gpt-4o-mini"
+    pre_retrieve_max_queries: int = 5
+
     # Retrieve
     retrieve_top_k: int = 5
     retrieve_score_threshold: float = 0.3
     retrieve_collection: str | None = None
     retrieve_embedding_provider: str | None = None
     retrieve_embedding_model: str | None = None
+    retrieve_hybrid_enabled: bool = False
+    retrieve_parent_expansion: bool = False
 
     # Refine
     refine_filter_enabled: bool = True
@@ -153,6 +171,11 @@ class OpiKoSettings(BaseSettings):
     refine_rerank_model: str | None = None
     refine_top_n: int = 3
     refine_rerank_threshold: float | None = None
+    refine_merge_enabled: bool = False
+    refine_merge_max_distance: int = 1
+    refine_entity_boost_enabled: bool = False
+    refine_entity_boost_weight: float = 0.1
+    refine_rerank_stages: str | None = None
     refine_compress_enabled: bool = False
     refine_compress_provider: str = "openai"
     refine_compress_model: str | None = None

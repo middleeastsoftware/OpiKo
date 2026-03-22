@@ -17,11 +17,11 @@ from opiko.shared.settings_registry import (
 
 class TestSettingsCategories:
     def test_total_overridable_count(self) -> None:
-        assert len(OVERRIDABLE_SETTINGS) == 47
+        assert len(OVERRIDABLE_SETTINGS) == 67
 
     def test_safe_count(self) -> None:
         safe = [k for k, v in SETTINGS_CATEGORIES.items() if v == SettingCategory.safe]
-        assert len(safe) == 20
+        assert len(safe) == 27
 
     def test_careful_count(self) -> None:
         careful = [
@@ -33,7 +33,7 @@ class TestSettingsCategories:
         protected = [
             k for k, v in SETTINGS_CATEGORIES.items() if v == SettingCategory.protected
         ]
-        assert len(protected) == 8
+        assert len(protected) == 21
 
     def test_all_keys_are_valid_settings_fields(self) -> None:
         fields = set(OpiKoSettings.model_fields)

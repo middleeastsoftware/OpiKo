@@ -158,11 +158,19 @@ class ChunkingConfig(BaseModel):
     strategy: str = "semantic"
     chunk_size: int = Field(gt=0, default=512)
     chunk_overlap: int = Field(ge=0, default=50)
+    parent_child_enabled: bool = False
+    parent_size: int = Field(gt=0, default=2048)
+    child_size: int = Field(gt=0, default=256)
+    contextual_enabled: bool = False
+    context_mode: str = "header"
 
     @model_validator(mode="after")
-    def _overlap_lt_size(self) -> ChunkingConfig:
+    def _validate_sizes(self) -> ChunkingConfig:
         if self.chunk_overlap >= self.chunk_size:
             msg = "chunk_overlap must be less than chunk_size"
+            raise ValueError(msg)
+        if self.parent_child_enabled and self.parent_size <= self.child_size:
+            msg = "parent_size must be greater than child_size when parent_child_enabled is True"
             raise ValueError(msg)
         return self
 

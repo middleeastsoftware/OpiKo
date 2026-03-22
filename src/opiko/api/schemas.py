@@ -609,6 +609,27 @@ class SearchResultItem(BaseModel):
         description="Extracted named entities.",
     )
     keywords: list[str] | None = Field(None, description="Extracted keywords.")
+    parent_content: str | None = Field(None, description="Parent chunk content for expanded context")
+
+
+class RouteDecisionSchema(BaseModel):
+    """Query routing decision metadata."""
+
+    strategy: str = Field(
+        description="Chosen search strategy.",
+        examples=["vector", "keyword", "hybrid"],
+    )
+    confidence: float = Field(
+        description="Router confidence in the decision (0-1).",
+    )
+    collection: str | None = Field(
+        None,
+        description="Collection override from the router, if any.",
+    )
+    reasoning: str = Field(
+        "",
+        description="Short explanation of why this strategy was chosen.",
+    )
 
 
 class SearchResultResponse(BaseModel):
@@ -616,6 +637,19 @@ class SearchResultResponse(BaseModel):
 
     query_id: uuid.UUID = Field(description="Unique identifier for this search.")
     query_text: str = Field(description="The original query text.")
+    original_query: str | None = Field(
+        None,
+        description=(
+            "The user's original query before pre-retrieval transformation. "
+            "Only set when pre-retrieval is enabled and the query was rewritten."
+        ),
+    )
+    route_decision: RouteDecisionSchema | None = Field(
+        None,
+        description=(
+            "Query routing decision. Only present when routing is enabled."
+        ),
+    )
     results: list[SearchResultItem] = Field(description="Ranked search results.")
     total_results: int = Field(description="Number of results returned.")
     latency_ms: float = Field(description="End-to-end search latency in milliseconds.")

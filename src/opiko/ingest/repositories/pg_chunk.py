@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opiko.ingest.db.pg_models import (
@@ -81,12 +81,27 @@ class PgChunkRepo(PgRepoBase):
         *,
         collection: str | None = None,
         limit: int = 100,
+        skip_parents: bool = False,
         session: AsyncSession | None = None,
     ) -> list[Chunk]:
         async with self._session_scope(session) as s:
             stmt = select(ChunkModel).where(
                 ChunkModel.embedding_status == EmbeddingStatus.pending
             )
+            if skip_parents:
+                # Exclude chunks that are parents (referenced by other
+                # chunks via parent_id).  Uses an aliased subquery so
+                # SQLAlchemy doesn't confuse the two ChunkModel refs.
+                from sqlalchemy.orm import aliased
+
+                ChildChunk = aliased(ChunkModel)  # noqa: N806
+                stmt = stmt.where(
+                    ~exists(
+                        select(ChildChunk.id).where(
+                            ChildChunk.parent_id == ChunkModel.id
+                        )
+                    )
+                )
             if collection is not None:
                 stmt = stmt.join(
                     DocumentModel, ChunkModel.document_id == DocumentModel.id
@@ -190,6 +205,7 @@ class PgChunkRepo(PgRepoBase):
                     ChunkModel.section_title,
                     ChunkModel.page_number,
                     ChunkModel.content_hash,
+                    ChunkModel.parent_id,
                     DocumentModel.source,
                     DocumentModel.file_type,
                 )
@@ -198,6 +214,26 @@ class PgChunkRepo(PgRepoBase):
             )
             rows = await s.execute(stmt)
             return [dict(row._mapping) for row in rows]
+
+    async def get_parents(
+        self,
+        parent_ids: list[uuid.UUID],
+        *,
+        session: AsyncSession | None = None,
+    ) -> dict[uuid.UUID, str]:
+        """Fetch parent chunk content by IDs.
+
+        Returns:
+            Mapping of parent_id to content text.
+        """
+        if not parent_ids:
+            return {}
+        async with self._session_scope(session) as s:
+            stmt = select(ChunkModel.id, ChunkModel.content).where(
+                ChunkModel.id.in_(parent_ids)
+            )
+            result = await s.execute(stmt)
+            return {row.id: row.content for row in result.all()}
 
     async def delete_by_document(
         self,

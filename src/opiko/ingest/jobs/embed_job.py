@@ -54,12 +54,18 @@ class EmbedJob:
         )
         await self._ensure_collection(collection)
 
+        # Skip parent chunks when parent-child chunking is enabled.
+        # Parent chunks exist only to provide broader context during
+        # retrieval and should not be embedded or searched.
+        skip_parents = self._settings.chunking_parent_child_enabled
+
         total = 0
         batch_size = self._settings.embedding_batch_size
 
         while True:
             chunks = await self._chunk_repo.get_pending_embedding(
                 limit=batch_size,
+                skip_parents=skip_parents,
             )
             if not chunks:
                 break

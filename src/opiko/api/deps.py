@@ -17,8 +17,11 @@ if TYPE_CHECKING:
     from opiko.ingest.jobs.enrich_job import EnrichJob
     from opiko.ingest.pipeline import IngestPipeline
     from opiko.ingest.upload import UploadHandler
+    from opiko.pre_retrieve.pipeline import PreRetrievePipeline
     from opiko.refine.pipeline import RefinePipeline
     from opiko.retrieve.engine import SearchEngine
+    from opiko.retrieve.hybrid import HybridSearchEngine
+    from opiko.route.base import BaseRouter
 
 
 def get_connections(request: Request) -> ConnectionManager:
@@ -88,7 +91,7 @@ async def get_search_engine(
 
     embedder = await get_query_embedder(settings, resolver=resolver)
     filter_builder = FilterBuilder(doc_repo, metadata_repo)
-    hydrator = ResultHydrator(chunk_repo, enrichment_repo)
+    hydrator = ResultHydrator(chunk_repo, enrichment_repo, settings=settings_resolver)
     search_logger = SearchLogger(log_repo)
 
     return _SearchEngine(
@@ -99,6 +102,23 @@ async def get_search_engine(
         search_logger=search_logger,
         settings=settings_resolver,
     )
+
+
+async def get_search_engine_or_hybrid(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+    settings_resolver: SettingsResolverDep,
+) -> SearchEngine | HybridSearchEngine:
+    """Return HybridSearchEngine when hybrid is enabled, else SearchEngine."""
+    engine = await get_search_engine(conn, settings, resolver, settings_resolver)
+    if settings_resolver.retrieve_hybrid_enabled:
+        from opiko.retrieve.hybrid import HybridSearchEngine as _HybridSearchEngine
+        from opiko.retrieve.sparse import PgSparseSearcher
+
+        sparse = PgSparseSearcher(conn.pg_session_factory)
+        return _HybridSearchEngine(engine, sparse)
+    return engine
 
 
 async def get_ingest_pipeline(
@@ -230,3 +250,41 @@ async def get_refine_pipeline(
 
 
 RefineDep = Annotated["RefinePipeline", Depends(get_refine_pipeline)]
+
+
+async def get_pre_retrieve_pipeline(
+    settings: SettingsDep,
+    settings_resolver: SettingsResolverDep,
+    resolver: ResolverDep,
+) -> PreRetrievePipeline | None:
+    """Build a PreRetrievePipeline if pre-retrieval is enabled, else None."""
+    if not settings_resolver.pre_retrieve_enabled:
+        return None
+
+    from opiko.pre_retrieve.factory import get_query_transformer
+    from opiko.pre_retrieve.pipeline import PreRetrievePipeline as _PreRetrievePipeline
+
+    transformer = await get_query_transformer(
+        settings_resolver.pre_retrieve_strategy, settings, resolver
+    )
+    return _PreRetrievePipeline(transformer)
+
+
+PreRetrieveDep = Annotated["PreRetrievePipeline | None", Depends(get_pre_retrieve_pipeline)]
+
+
+async def get_query_router(
+    settings: SettingsDep,
+    settings_resolver: SettingsResolverDep,
+    resolver: ResolverDep,
+) -> BaseRouter | None:
+    """Build a query router if routing is enabled, else None."""
+    if not settings_resolver.route_enabled:
+        return None
+
+    from opiko.route.factory import get_router
+
+    return await get_router(settings, resolver)
+
+
+RouterDep = Annotated["BaseRouter | None", Depends(get_query_router)]

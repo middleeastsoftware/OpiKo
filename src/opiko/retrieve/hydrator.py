@@ -12,6 +12,8 @@ from opentelemetry import trace
 from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
 from opiko.ingest.repositories.pg_chunk import PgChunkRepo
 from opiko.retrieve.models import EnrichedResult
+from opiko.shared.config import OpiKoSettings
+from opiko.shared.settings_resolver import SettingsResolver
 
 tracer = trace.get_tracer(__name__)
 
@@ -23,9 +25,11 @@ class ResultHydrator:
         self,
         chunk_repo: PgChunkRepo,
         enrichment_repo: MongoEnrichmentRepo,
+        settings: OpiKoSettings | SettingsResolver | None = None,
     ) -> None:
         self._chunk_repo = chunk_repo
         self._enrichment_repo = enrichment_repo
+        self._settings = settings
 
     async def hydrate(
         self,
@@ -86,9 +90,57 @@ class ResultHydrator:
                 )
             )
 
+        # Parent expansion: attach parent chunk content when enabled
+        parent_expansion = (
+            self._settings is not None
+            and self._settings.retrieve_parent_expansion
+        )
+        if parent_expansion and results:
+            results = await self._expand_parents(results, pg_by_id)
+
         return results
 
-    async def _fetch_pg(self, chunk_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
+    async def _expand_parents(
+        self,
+        results: list[EnrichedResult],
+        pg_by_id: dict[uuid.UUID, dict[str, Any]],
+    ) -> list[EnrichedResult]:
+        """Fetch parent content and attach to results that have a parent_id."""
+        parent_ids: set[uuid.UUID] = set()
+        for result in results:
+            pg_row = pg_by_id.get(result.chunk_id)
+            if pg_row is not None:
+                pid = pg_row.get("parent_id")
+                if pid is not None:
+                    parent_ids.add(pid)
+
+        if not parent_ids:
+            return results
+
+        with tracer.start_as_current_span("retrieve.hydrate.parent_expand") as span:
+            span.set_attribute("parent_count", len(parent_ids))
+            parent_content = await self._chunk_repo.get_parents(
+                list(parent_ids)
+            )
+
+        expanded: list[EnrichedResult] = []
+        for result in results:
+            pg_row = pg_by_id.get(result.chunk_id)
+            pid = pg_row.get("parent_id") if pg_row else None
+            if pid is not None and pid in parent_content:
+                expanded.append(
+                    result.model_copy(
+                        update={"parent_content": parent_content[pid]}
+                    )
+                )
+            else:
+                expanded.append(result)
+
+        return expanded
+
+    async def _fetch_pg(
+        self, chunk_ids: list[uuid.UUID]
+    ) -> list[dict[str, Any]]:
         with tracer.start_as_current_span("retrieve.hydrate.pg_fetch") as span:
             span.set_attribute("chunk_count", len(chunk_ids))
             return await self._chunk_repo.get_by_ids_with_documents(chunk_ids)

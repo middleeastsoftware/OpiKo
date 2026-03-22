@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -9,9 +10,12 @@ from typing import TYPE_CHECKING
 from loguru import logger
 from opentelemetry import trace
 
+from opiko.refine.compressor import LLMCompressor
 from opiko.refine.filters.dedup import HashDedup, SemanticDedup
+from opiko.refine.filters.entity_boost import EntityBooster
+from opiko.refine.filters.merge import AdjacentMerger
 from opiko.refine.filters.quality import MinLengthFilter
-from opiko.refine.models import RankedChunk, RefineConfig, RefineResult
+from opiko.refine.models import RankedChunk, RefineConfig, RefineResult, RerankStage
 from opiko.refine.rerankers.base import BaseReranker
 from opiko.refine.rerankers.factory import get_reranker
 from opiko.retrieve.models import EnrichedResult
@@ -31,8 +35,11 @@ class RefinePipeline:
         1. Quality filter — drop chunks below min length / score
         2. Hash dedup — exact content_hash dedup
         3. Semantic dedup — embedding cosine-similarity dedup
-        4. Rerank — re-score chunks with a cross-encoder / API model
-        5. Top-N cut — return only the top N results
+        4. Adjacent merge — merge adjacent chunks from same document
+        5. Entity boost — boost scores based on entity/keyword overlap
+        6. Rerank — re-score chunks (single or multi-stage cascade)
+        7. Top-N cut — return only the top N results
+        8. Compress — LLM-based extraction of query-relevant sentences
     """
 
     def __init__(
@@ -68,6 +75,12 @@ class RefinePipeline:
         if override is not None:
             return override
 
+        # Parse multi-stage rerank stages from JSON string if set
+        rerank_stages: list[RerankStage] | None = None
+        if self._settings.refine_rerank_stages:
+            raw = json.loads(self._settings.refine_rerank_stages)
+            rerank_stages = [RerankStage(**s) for s in raw]
+
         return RefineConfig(
             filter_enabled=self._settings.refine_filter_enabled,
             dedup_hash=True,
@@ -79,6 +92,11 @@ class RefinePipeline:
             rerank_model=self._settings.refine_rerank_model,
             top_n=self._settings.refine_top_n,
             rerank_threshold=self._settings.refine_rerank_threshold,
+            merge_enabled=self._settings.refine_merge_enabled,
+            merge_max_distance=self._settings.refine_merge_max_distance,
+            entity_boost_enabled=self._settings.refine_entity_boost_enabled,
+            entity_boost_weight=self._settings.refine_entity_boost_weight,
+            rerank_stages=rerank_stages,
             compress_enabled=self._settings.refine_compress_enabled,
             compress_provider=self._settings.refine_compress_provider,
             compress_model=self._settings.refine_compress_model,
@@ -128,28 +146,70 @@ class RefinePipeline:
                 working = sem_dedup(working)
                 steps_applied.append("semantic_dedup")
 
-            # ---- Step 4: Rerank ----
-            reranker = await self._build_reranker(cfg)
+            # ---- Step 4: Adjacent merge ----
+            if cfg.merge_enabled:
+                merger = AdjacentMerger(max_distance=cfg.merge_max_distance)
+                working = merger(working)
+                steps_applied.append("adjacent_merge")
+
+            # ---- Step 5: Entity boost ----
+            if cfg.entity_boost_enabled:
+                booster = EntityBooster(
+                    query_text, boost_weight=cfg.entity_boost_weight
+                )
+                working = booster(working)
+                steps_applied.append("entity_boost")
+
+            # ---- Step 6: Rerank (multi-stage or single) ----
             rerank_scores: dict[uuid.UUID, float] = {}
-            if reranker is not None and working:
-                scored_pairs = await reranker.rerank(query_text, working)
-
-                # Apply rerank threshold if set
-                if cfg.rerank_threshold is not None:
-                    scored_pairs = [
-                        (chunk, score)
-                        for chunk, score in scored_pairs
-                        if score >= cfg.rerank_threshold
+            if cfg.rerank_stages and working:
+                for stage in cfg.rerank_stages:
+                    reranker = await get_reranker(
+                        provider=stage.provider,
+                        settings=self._settings,
+                        resolver=self._resolver,
+                        **({"model": stage.model} if stage.model else {}),
+                    )
+                    scored_pairs = await reranker.rerank(query_text, working)
+                    working = [
+                        chunk
+                        for chunk, _ in sorted(
+                            scored_pairs, key=lambda x: x[1], reverse=True
+                        )
                     ]
+                    working = working[: stage.top_n]
+                    # Keep last-stage scores
+                    rerank_scores = {
+                        chunk.chunk_id: score for chunk, score in scored_pairs
+                    }
+                    steps_applied.append(
+                        f"rerank:{stage.provider}:{stage.top_n}"
+                    )
+            elif cfg.rerank_enabled and working:
+                reranker = await self._build_reranker(cfg)
+                if reranker is not None:
+                    scored_pairs = await reranker.rerank(query_text, working)
 
-                # Rebuild working list in reranked order
-                working = [chunk for chunk, _ in scored_pairs]
-                rerank_scores = {chunk.chunk_id: score for chunk, score in scored_pairs}
-                rr_prov = cfg.rerank_provider or self._settings.refine_rerank_provider
-                steps_applied.append(f"rerank:{rr_prov}")
+                    # Apply rerank threshold if set
+                    if cfg.rerank_threshold is not None:
+                        scored_pairs = [
+                            (chunk, score)
+                            for chunk, score in scored_pairs
+                            if score >= cfg.rerank_threshold
+                        ]
 
-            # ---- Step 5: Top-N cut ----
-            working = working[: cfg.top_n]
+                    # Rebuild working list in reranked order
+                    working = [chunk for chunk, _ in scored_pairs]
+                    rerank_scores = {
+                        chunk.chunk_id: score for chunk, score in scored_pairs
+                    }
+                    steps_applied.append(
+                        f"rerank:{cfg.rerank_provider or self._settings.refine_rerank_provider}"
+                    )
+
+            # ---- Step 7: Top-N cut ----
+            if not cfg.rerank_stages:
+                working = working[: cfg.top_n]
             steps_applied.append(f"top_n:{cfg.top_n}")
 
             # ---- Build ranked output ----
@@ -175,6 +235,38 @@ class RefinePipeline:
                         compressed_content=None,
                     )
                 )
+
+            # ---- Step 8: Compress ----
+            if cfg.compress_enabled and ranked_chunks:
+                from opiko.generate.llm.factory import get_llm_client
+
+                compress_model = (
+                    cfg.compress_model
+                    or self._settings.refine_compress_model
+                    or "gpt-4o-mini"
+                )
+                client = await get_llm_client(
+                    model=compress_model,
+                    settings=self._settings,
+                    resolver=self._resolver,
+                )
+                compressor = LLMCompressor(client)
+
+                compressed: list[RankedChunk] = []
+                for rc in ranked_chunks:
+                    compressed_text = await compressor.compress(
+                        query_text, rc.content
+                    )
+                    compressed.append(
+                        rc.model_copy(
+                            update={
+                                "is_compressed": True,
+                                "compressed_content": compressed_text,
+                            }
+                        )
+                    )
+                ranked_chunks = compressed
+                steps_applied.append("compress")
 
             elapsed = (time.perf_counter() - start) * 1000
             span.set_attribute("output_count", len(ranked_chunks))

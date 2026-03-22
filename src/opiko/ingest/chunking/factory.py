@@ -19,5 +19,10 @@ def get_chunker(
             strategy=s.chunking_strategy,
             chunk_size=s.chunk_size,
             chunk_overlap=s.chunk_overlap,
+            parent_child_enabled=s.chunking_parent_child_enabled,
+            parent_size=s.chunking_parent_size,
+            child_size=s.chunking_child_size,
+            contextual_enabled=s.chunking_contextual_enabled,
+            context_mode=s.chunking_context_mode,
         )
     return ChonkieChunker(config)

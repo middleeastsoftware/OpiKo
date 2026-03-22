@@ -32,6 +32,7 @@ class SearchQuery(BaseModel):
     top_k: int | None = None
     score_threshold: float | None = None
     collection: str | None = None
+    strategy: str | None = None
     filters: SearchFilters | None = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -72,6 +73,7 @@ class EnrichedResult(BaseModel):
     summary: str | None = None
     entities: list[str] | None = None
     keywords: list[str] | None = None
+    parent_content: str | None = None
 
 
 class SearchResponse(BaseModel):
