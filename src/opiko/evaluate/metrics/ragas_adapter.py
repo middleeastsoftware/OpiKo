@@ -94,7 +94,7 @@ class RagasAdapter:
                     )
                 else:
                     metric_cls = metric_map[metric_name]
-                    metric_instance = metric_cls(llm=self._get_llm_wrapper())
+                    metric_instance = metric_cls(llm=self._get_llm_wrapper())  # type: ignore[operator]
 
                 score = await metric_instance.single_turn_ascore(sample)
                 score = max(0.0, min(1.0, float(score)))
