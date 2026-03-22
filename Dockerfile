@@ -5,12 +5,13 @@ RUN pip install uv
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-editable
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src/ src/
 COPY profiles/ profiles/
 COPY alembic/ alembic/
 COPY alembic.ini .
+RUN uv sync --frozen --no-dev --no-editable
 
 # Stage 2: Runtime
 FROM python:3.13-slim-bookworm AS runtime
