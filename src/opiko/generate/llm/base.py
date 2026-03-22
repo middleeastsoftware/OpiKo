@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+from typing import Any
 
 
 class BaseLLMClient(abc.ABC):
@@ -18,7 +19,7 @@ class BaseLLMClient(abc.ABC):
         ...
 
     @abc.abstractmethod
-    async def complete_json(self, prompt: str) -> dict:
+    async def complete_json(self, prompt: str) -> dict[str, Any]:
         """Single string prompt, parses response as JSON.
 
         Raises ValueError with raw response if parsing fails.

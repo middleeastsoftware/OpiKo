@@ -58,7 +58,7 @@ class RefinePipeline:
 
         return await get_reranker(
             provider=provider,
-            settings=self._settings,
+            settings=self._settings,  # type: ignore[arg-type]
             resolver=self._resolver,
             **kwargs,
         )

@@ -31,7 +31,7 @@ class RagasAdapter:
 
     def __init__(self, judge: JudgeLLM) -> None:
         self._judge = judge
-        self._model = judge._client._model
+        self._model = getattr(judge._client, "_model", "unknown")
 
     async def _run_metric(
         self,
@@ -63,7 +63,7 @@ class RagasAdapter:
                     ResponseRelevancy,
                 )
 
-                sample_kwargs: dict = {
+                sample_kwargs: dict[str, object] = {
                     "user_input": query,
                     "response": answer,
                     "retrieved_contexts": contexts,
@@ -73,7 +73,7 @@ class RagasAdapter:
 
                 sample = SingleTurnSample(**sample_kwargs)
 
-                metric_map: dict = {
+                metric_map: dict[str, object] = {
                     "faithfulness": Faithfulness,
                     "answer_relevancy": ResponseRelevancy,
                     "hallucination": NoiseSensitivity,
@@ -120,7 +120,7 @@ class RagasAdapter:
 
         return LitellmLLMWrapper(
             model_name=self._model,
-            api_key=self._judge._client._api_key or "",
+            api_key=getattr(self._judge._client, "_api_key", "") or "",
         )
 
     async def evaluate_faithfulness(

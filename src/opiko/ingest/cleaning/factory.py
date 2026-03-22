@@ -12,7 +12,8 @@ from opiko.ingest.models import CleaningConfig
 from opiko.shared.config import OpiKoSettings
 from opiko.shared.exceptions import CleanerError
 
-_STRATEGY_MAP: dict[str, type[BaseCleaner]] = {
+# Values are callables that accept CleaningConfig and return BaseCleaner
+_STRATEGY_MAP: dict[str, type] = {
     "html_stripper": HtmlStripper,
     "whitespace_normalizer": WhitespaceNormalizer,
     "header_footer_remover": HeaderFooterRemover,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+from typing import Any
 
 from loguru import logger
 
@@ -64,7 +65,7 @@ class S3ObjectStore(BaseObjectStore):
 
         self._session = aiobotocore.session.AioSession()
 
-    def _client(self):
+    def _client(self) -> Any:
         """Create an S3 client context manager."""
         return self._session.create_client(
             "s3",

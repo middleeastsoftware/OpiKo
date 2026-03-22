@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from opiko.generate.llm.base import BaseLLMClient
 
 
@@ -14,5 +16,5 @@ class JudgeLLM:
     async def complete(self, prompt: str) -> str:
         return await self._client.complete(prompt)
 
-    async def complete_json(self, prompt: str) -> dict:
+    async def complete_json(self, prompt: str) -> dict[str, Any]:
         return await self._client.complete_json(prompt)
