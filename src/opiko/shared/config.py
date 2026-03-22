@@ -37,8 +37,8 @@ class OpiKoSettings(BaseSettings):
     # MongoDB
     mongo_host: str = "localhost"
     mongo_port: int = 27017
-    mongo_user: str = ""
-    mongo_password: str = ""
+    mongo_user: str = "opiko"
+    mongo_password: str = "opiko"
     mongo_database: str = "opiko"
     mongo_auth_source: str = "admin"
     mongo_max_pool_size: int = 50

@@ -106,6 +106,8 @@ TAG_METADATA = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    from loguru import logger
+
     from opiko.shared.repositories.pg_settings import PgSettingsOverrideRepo
     from opiko.shared.settings_resolver import SettingsResolver
 
@@ -113,14 +115,35 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     conn = ConnectionManager(settings)
     await conn.initialize()
 
-    # Settings resolver with DB-backed overrides
-    override_repo = PgSettingsOverrideRepo(conn.pg_session_factory)
-    settings_resolver = SettingsResolver(settings, override_repo)
-    await settings_resolver.load_overrides()
-
     app.state.connections = conn
     app.state.settings = settings
-    app.state.settings_resolver = settings_resolver
+    app.state.store_status = conn.store_status
+
+    # Settings resolver needs PG — skip if PG is down
+    if conn.store_status.get("postgresql"):
+        try:
+            override_repo = PgSettingsOverrideRepo(conn.pg_session_factory)
+            settings_resolver = SettingsResolver(settings, override_repo)
+            await settings_resolver.load_overrides()
+            app.state.settings_resolver = settings_resolver
+        except Exception:
+            logger.exception("Failed to load settings overrides — using defaults")
+            app.state.settings_resolver = SettingsResolver(settings, None)
+    else:
+        logger.warning("PostgreSQL unavailable — settings overrides disabled")
+        app.state.settings_resolver = SettingsResolver(settings, None)
+
+    # Startup status log
+    status = conn.store_status
+    ready = [k for k, v in status.items() if v]
+    down = [k for k, v in status.items() if not v]
+    if down:
+        logger.warning(
+            f"OpiKo started in DEGRADED mode — ready: {ready}, unavailable: {down}"
+        )
+    else:
+        logger.info(f"OpiKo started — all stores ready: {ready}")
+
     yield
     await conn.close()
 

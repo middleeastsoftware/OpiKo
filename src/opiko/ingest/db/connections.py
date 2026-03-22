@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import TracebackType
 from typing import TYPE_CHECKING
 
+from loguru import logger
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -33,27 +34,54 @@ class ConnectionManager:
         self._mongo_db: AsyncIOMotorDatabase | None = None  # type: ignore[type-arg]
         self._qdrant_client: AsyncQdrantClient | None = None
         self._object_store: BaseObjectStore | None = None
+        self._store_status: dict[str, bool] = {}
 
-    async def initialize(self) -> None:
-        """Initialize all storage connections."""
-        # PostgreSQL
-        self._pg_engine = create_engine(self._settings)
-        self._pg_session_factory = create_session_factory(self._pg_engine)
+    @property
+    def store_status(self) -> dict[str, bool]:
+        """Return a copy of the store initialization status."""
+        return dict(self._store_status)
 
-        # MongoDB
-        self._mongo_client = create_mongo_client(self._settings)
-        self._mongo_db = get_mongo_database(self._mongo_client, self._settings)
+    async def _init_pg(self) -> None:
+        """Initialize PostgreSQL connection."""
+        try:
+            self._pg_engine = create_engine(self._settings)
+            self._pg_session_factory = create_session_factory(self._pg_engine)
+            self._store_status["postgresql"] = True
+            logger.info("PostgreSQL initialized successfully")
+        except Exception:
+            self._store_status["postgresql"] = False
+            logger.exception("Failed to initialize PostgreSQL")
 
-        await ensure_mongo_indexes(self._mongo_db)
+    async def _init_mongo(self) -> None:
+        """Initialize MongoDB connection."""
+        try:
+            self._mongo_client = create_mongo_client(self._settings)
+            self._mongo_db = get_mongo_database(self._mongo_client, self._settings)
+            await ensure_mongo_indexes(self._mongo_db)
+            self._store_status["mongodb"] = True
+            logger.info("MongoDB initialized successfully")
+        except Exception:
+            self._store_status["mongodb"] = False
+            logger.exception("Failed to initialize MongoDB")
 
-        # Qdrant
-        self._qdrant_client = AsyncQdrantClient(
-            host=self._settings.qdrant_host,
-            port=self._settings.qdrant_port,
-        )
+    async def _init_qdrant(self) -> None:
+        """Initialize Qdrant connection."""
+        try:
+            self._qdrant_client = AsyncQdrantClient(
+                host=self._settings.qdrant_host,
+                port=self._settings.qdrant_port,
+            )
+            self._store_status["qdrant"] = True
+            logger.info("Qdrant initialized successfully")
+        except Exception:
+            self._store_status["qdrant"] = False
+            logger.exception("Failed to initialize Qdrant")
 
-        # Object Store (S3-compatible) — opt-in
-        if self._settings.object_store_enabled:
+    async def _init_object_store(self) -> None:
+        """Initialize S3-compatible object store (opt-in)."""
+        if not self._settings.object_store_enabled:
+            return
+        try:
             from opiko.ingest.repositories.object_store import S3ObjectStore
 
             self._object_store = S3ObjectStore(
@@ -63,6 +91,31 @@ class ConnectionManager:
                 bucket=self._settings.object_store_bucket,
                 region=self._settings.object_store_region,
             )
+            self._store_status["object_store"] = True
+            logger.info("Object store initialized successfully")
+        except Exception:
+            self._store_status["object_store"] = False
+            logger.exception("Failed to initialize object store")
+
+    async def initialize(self) -> None:
+        """Initialize all storage connections.
+
+        Each store is initialized independently. Failures are logged but
+        do not prevent other stores from initializing, allowing the app
+        to start in degraded mode.
+        """
+        await self._init_pg()
+        await self._init_mongo()
+        await self._init_qdrant()
+        await self._init_object_store()
+
+        ready = [name for name, ok in self._store_status.items() if ok]
+        failed = [name for name, ok in self._store_status.items() if not ok]
+        logger.info(
+            "Store initialization complete: {ready} ready, {failed} failed",
+            ready=ready,
+            failed=failed,
+        )
 
     async def close(self) -> None:
         """Dispose all connections."""
