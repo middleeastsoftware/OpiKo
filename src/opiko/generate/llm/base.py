@@ -27,7 +27,8 @@ class BaseLLMClient(abc.ABC):
 
     @abc.abstractmethod
     async def complete_messages(
-        self, messages: list[dict[str, str]],
+        self,
+        messages: list[dict[str, str]],
     ) -> str:
         """Full message list (OpenAI-style), returns string response."""
         ...

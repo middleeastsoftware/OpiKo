@@ -65,7 +65,8 @@ class EmbedJob:
                 break
 
             embedded = await self._process_batch(
-                chunks, collection,
+                chunks,
+                collection,
             )
             total += embedded
 
@@ -89,7 +90,8 @@ class EmbedJob:
             span.set_attribute("batch.size", len(chunks))
 
             await self._chunk_repo.update_embedding_status(
-                ids, EmbeddingStatus.processing,
+                ids,
+                EmbeddingStatus.processing,
             )
 
             try:
@@ -110,16 +112,15 @@ class EmbedJob:
                             **c.model_dump(),
                             "embedding": vec,
                             "embedding_model": self._embedder.model_name,
-                            "collection": doc_collections.get(
-                                c.document_id, "default"
-                            ),
+                            "collection": doc_collections.get(c.document_id, "default"),
                         },
                     )
                     for c, vec in zip(chunks, vectors, strict=True)
                 ]
 
                 await self._vector_store.upsert(
-                    embedded_chunks, collection,
+                    embedded_chunks,
+                    collection,
                 )
 
                 await self._chunk_repo.update_embedding_status(
@@ -132,7 +133,8 @@ class EmbedJob:
 
             except Exception:
                 await self._chunk_repo.update_embedding_status(
-                    ids, EmbeddingStatus.failed,
+                    ids,
+                    EmbeddingStatus.failed,
                 )
                 raise
 
@@ -140,18 +142,21 @@ class EmbedJob:
         stop=stop_after_attempt(3),
         wait=wait_exponential_jitter(initial=1, max=10),
         before_sleep=before_sleep_log(
-            _retry_logger, logging.WARNING,
+            _retry_logger,
+            logging.WARNING,
         ),
         reraise=True,
     )
     async def _embed_with_retry(
-        self, texts: list[str],
+        self,
+        texts: list[str],
     ) -> list[list[float]]:
         """Embed texts with retry on transient failures."""
         return await self._embedder.embed(texts)
 
     async def _ensure_collection(
-        self, collection: str,
+        self,
+        collection: str,
     ) -> None:
         """Create vector collection if it doesn't exist."""
         exists = await self._vector_store.collection_exists(
@@ -164,7 +169,8 @@ class EmbedJob:
             )
 
     async def reset_for_model_switch(
-        self, old_model: str | None = None,
+        self,
+        old_model: str | None = None,
     ) -> None:
         """Delete old collection and reset chunk statuses."""
         if old_model:

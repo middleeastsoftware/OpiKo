@@ -8,10 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from opiko.evaluate.models import (
-    BatchEvalRequest,
-    BatchEvalResult,
     EvalChunk,
-    EvalCitation,
     EvalRequest,
     EvalResult,
     EvalSummary,
@@ -118,4 +115,5 @@ def test_eval_summary_fields():
 
 def test_eval_log_model_importable():
     from opiko.evaluate.db.pg_models import EvalLogModel
+
     assert EvalLogModel.__tablename__ == "eval_logs"

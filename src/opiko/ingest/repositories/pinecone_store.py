@@ -31,7 +31,7 @@ class PineconeVectorStore(BaseVectorStore):
     # Helpers
     # ------------------------------------------------------------------
 
-    def _get_index(self, name: str):  # noqa: ANN202
+    def _get_index(self, name: str):
         """Return a Pinecone ``Index`` handle (synchronous)."""
         return self._client.Index(name)
 
@@ -50,29 +50,21 @@ class PineconeVectorStore(BaseVectorStore):
                     name=name,
                     dimension=dimension,
                     metric="cosine",
-                    spec=ServerlessSpec(
-                        cloud="aws", region=self._environment
-                    ),
+                    spec=ServerlessSpec(cloud="aws", region=self._environment),
                 )
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Pinecone create_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Pinecone create_collection failed: {exc}") from exc
 
     async def collection_exists(self, name: str) -> bool:
         try:
             existing = await asyncio.to_thread(self._client.list_indexes)
             return name in [idx.name for idx in existing]
         except Exception as exc:
-            raise StoreError(
-                f"Pinecone collection_exists failed: {exc}"
-            ) from exc
+            raise StoreError(f"Pinecone collection_exists failed: {exc}") from exc
 
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         try:
             index = self._get_index(collection_name)
             vectors = [
@@ -113,9 +105,7 @@ class PineconeVectorStore(BaseVectorStore):
             if filters:
                 pinecone_filter = {}
                 if "document_ids" in filters:
-                    pinecone_filter["document_id"] = {
-                        "$in": filters["document_ids"]
-                    }
+                    pinecone_filter["document_id"] = {"$in": filters["document_ids"]}
                 if "collection" in filters:
                     pinecone_filter["collection"] = filters["collection"]
 
@@ -145,9 +135,7 @@ class PineconeVectorStore(BaseVectorStore):
         except Exception as exc:
             raise StoreError(f"Pinecone search failed: {exc}") from exc
 
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         try:
             index = self._get_index(collection_name)
             str_ids = [str(id_) for id_ in ids]
@@ -155,9 +143,7 @@ class PineconeVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Pinecone delete_by_ids failed: {exc}"
-            ) from exc
+            raise StoreError(f"Pinecone delete_by_ids failed: {exc}") from exc
 
     async def delete_collection(self, name: str) -> None:
         try:
@@ -165,6 +151,4 @@ class PineconeVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Pinecone delete_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Pinecone delete_collection failed: {exc}") from exc

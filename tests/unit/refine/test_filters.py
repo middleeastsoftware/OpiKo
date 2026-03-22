@@ -22,10 +22,7 @@ class TestHashDedup:
     def test_no_duplicates_unchanged(self) -> None:
         from opiko.refine.filters.dedup import HashDedup
 
-        chunks = [
-            make_enriched_result(content_hash=f"hash_{i}")
-            for i in range(3)
-        ]
+        chunks = [make_enriched_result(content_hash=f"hash_{i}") for i in range(3)]
 
         result = HashDedup()(chunks)
 
@@ -75,7 +72,7 @@ class TestMinLengthFilter:
     def test_drops_short_chunks(self) -> None:
         from opiko.refine.filters.quality import MinLengthFilter
 
-        c1 = make_enriched_result(content="short")          # 5 chars
+        c1 = make_enriched_result(content="short")  # 5 chars
         c2 = make_enriched_result(content="this is long enough content")  # 27 chars
 
         result = MinLengthFilter(min_length=20)([c1, c2])
@@ -112,7 +109,9 @@ class TestFilterChaining:
         from opiko.refine.filters.quality import MinLengthFilter
 
         c1 = make_enriched_result(content_hash="h1", content="short")
-        c2 = make_enriched_result(content_hash="h2", content="this is long enough content")
+        c2 = make_enriched_result(
+            content_hash="h2", content="this is long enough content"
+        )
         c3 = make_enriched_result(content_hash="h1", content="short dup")
 
         filters = [HashDedup(), MinLengthFilter(min_length=20)]

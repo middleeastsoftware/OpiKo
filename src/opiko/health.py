@@ -105,7 +105,9 @@ class HealthChecker:
             await self._conn.object_store.health_check()
             elapsed = (time.perf_counter() - start) * 1000
             return StoreHealth(
-                name="object_store", healthy=True, latency_ms=elapsed,
+                name="object_store",
+                healthy=True,
+                latency_ms=elapsed,
             )
         except Exception as exc:
             elapsed = (time.perf_counter() - start) * 1000

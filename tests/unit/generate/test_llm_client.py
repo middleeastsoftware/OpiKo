@@ -12,7 +12,6 @@ from opiko.generate.llm.factory import get_llm_client
 from opiko.generate.llm.litellm_client import LiteLLMClient
 from opiko.shared.config import OpiKoSettings
 
-
 # --- BaseLLMClient tests ---
 
 

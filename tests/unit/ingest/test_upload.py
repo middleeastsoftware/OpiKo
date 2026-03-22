@@ -110,7 +110,8 @@ class TestHandleUpload:
 
     @pytest.mark.asyncio
     async def test_handle_upload_cleanup_on_failure(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         pipeline = AsyncMock()
         pipeline.run = AsyncMock(side_effect=RuntimeError("pipeline error"))

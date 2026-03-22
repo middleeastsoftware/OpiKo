@@ -120,10 +120,12 @@ class TestResultHydrator:
         enrichment_repo.get_by_chunk_ids = AsyncMock(return_value={})
 
         hydrator = ResultHydrator(chunk_repo, enrichment_repo)
-        results = await hydrator.hydrate([
-            (cid_missing, 0.95),
-            (cid_found, 0.85),
-        ])
+        results = await hydrator.hydrate(
+            [
+                (cid_missing, 0.95),
+                (cid_found, 0.85),
+            ]
+        )
 
         assert len(results) == 1
         assert results[0].chunk_id == cid_found

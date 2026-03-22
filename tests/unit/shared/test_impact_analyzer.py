@@ -37,9 +37,7 @@ class TestAnalyze:
                 side_effect=[mock_result_docs, mock_result_chunks]
             )
 
-            result = await analyzer.analyze(
-                "embedding_model", "text-embedding-3-large"
-            )
+            result = await analyzer.analyze("embedding_model", "text-embedding-3-large")
 
         assert result["affected_documents"] == 10
         assert result["affected_chunks"] == 200

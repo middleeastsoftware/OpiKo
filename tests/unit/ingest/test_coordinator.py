@@ -44,9 +44,7 @@ def _make_doc(**overrides: object) -> Document:
     return Document(**defaults)  # type: ignore[arg-type]
 
 
-def _make_chunks(
-    document_id: uuid.UUID, count: int = 3
-) -> list[Chunk]:
+def _make_chunks(document_id: uuid.UUID, count: int = 3) -> list[Chunk]:
     return [
         Chunk(
             id=uuid.uuid4(),
@@ -134,13 +132,16 @@ async def test_ingest_document_happy_path(
 
     assert result is not None
     coordinator._doc_repo.create.assert_awaited_once_with(  # type: ignore[union-attr]
-        doc, session=mock_session,
+        doc,
+        session=mock_session,
     )
     coordinator._chunk_repo.bulk_insert.assert_awaited_once_with(  # type: ignore[union-attr]
-        chunks, session=mock_session,
+        chunks,
+        session=mock_session,
     )
     coordinator._metadata_repo.upsert.assert_awaited_once_with(  # type: ignore[union-attr]
-        doc.id, metadata,
+        doc.id,
+        metadata,
     )
     mock_session.commit.assert_awaited_once()
 
@@ -352,7 +353,8 @@ async def test_ingest_document_small_batch(
     await coordinator.ingest_document(doc, chunks, {})
 
     coordinator._chunk_repo.bulk_insert.assert_awaited_once_with(  # type: ignore[union-attr]
-        chunks, session=mock_session,
+        chunks,
+        session=mock_session,
     )
 
 

@@ -120,9 +120,7 @@ class Base(DeclarativeBase):
 
     type_annotation_map: ClassVar[dict[type, Any]] = {
         datetime: DateTime(timezone=True),
-        DocumentStatus: Enum(
-            DocumentStatus, name="document_status", native_enum=True
-        ),
+        DocumentStatus: Enum(DocumentStatus, name="document_status", native_enum=True),
         FileType: Enum(FileType, name="file_type", native_enum=True),
         EmbeddingStatus: Enum(
             EmbeddingStatus, name="embedding_status", native_enum=True
@@ -146,27 +144,19 @@ class DocumentModel(Base):
 
     __tablename__ = "documents"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     source: Mapped[str] = mapped_column(String(1024), nullable=False)
     file_type: Mapped[FileType]
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    status: Mapped[DocumentStatus] = mapped_column(
-        default=DocumentStatus.pending
-    )
+    status: Mapped[DocumentStatus] = mapped_column(default=DocumentStatus.pending)
     total_chunks: Mapped[int | None] = mapped_column(Integer, default=None)
     collection: Mapped[str] = mapped_column(
         String(100), nullable=False, server_default="default"
     )
     profile: Mapped[str | None] = mapped_column(String(100), default=None)
     source_type: Mapped[SourceType | None] = mapped_column(default=None)
-    original_filename: Mapped[str | None] = mapped_column(
-        String(512), default=None
-    )
-    file_size_bytes: Mapped[int | None] = mapped_column(
-        BigInteger, default=None
-    )
+    original_filename: Mapped[str | None] = mapped_column(String(512), default=None)
+    file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, default=None)
     s3_key: Mapped[str | None] = mapped_column(String(1024), default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -199,22 +189,16 @@ class ChunkModel(Base):
 
     __tablename__ = "chunks"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     document_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    section_title: Mapped[str | None] = mapped_column(
-        String(500), default=None
-    )
+    section_title: Mapped[str | None] = mapped_column(String(500), default=None)
     page_number: Mapped[int | None] = mapped_column(Integer, default=None)
-    embedding_model: Mapped[str | None] = mapped_column(
-        String(100), default=None
-    )
+    embedding_model: Mapped[str | None] = mapped_column(String(100), default=None)
     embedding_status: Mapped[EmbeddingStatus] = mapped_column(
         default=EmbeddingStatus.pending
     )
@@ -246,9 +230,7 @@ class IngestJobModel(Base):
 
     __tablename__ = "ingest_jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     status: Mapped[JobStatus] = mapped_column(default=JobStatus.running)
     collection: Mapped[str | None] = mapped_column(String(100), default=None)
     profile: Mapped[str | None] = mapped_column(String(100), default=None)
@@ -258,9 +240,7 @@ class IngestJobModel(Base):
     skipped: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(default=None)
-    duration_seconds: Mapped[float | None] = mapped_column(
-        Float, default=None
-    )
+    duration_seconds: Mapped[float | None] = mapped_column(Float, default=None)
 
     # Relationships
     errors: Mapped[list[IngestErrorModel]] = relationship(
@@ -278,9 +258,7 @@ class IngestErrorModel(Base):
 
     __tablename__ = "ingest_errors"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     job_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("ingest_jobs.id"), nullable=False
     )
@@ -295,9 +273,7 @@ class IngestErrorModel(Base):
 
     # Relationships
     job: Mapped[IngestJobModel] = relationship(back_populates="errors")
-    document: Mapped[DocumentModel | None] = relationship(
-        back_populates="errors"
-    )
+    document: Mapped[DocumentModel | None] = relationship(back_populates="errors")
 
     __table_args__ = (
         Index("ix_ingest_errors_job_id", "job_id"),
@@ -311,37 +287,24 @@ class CredentialModel(Base):
 
     __tablename__ = "credentials"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
-    provider: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )
-    name: Mapped[str] = mapped_column(
-        String(100), nullable=False
-    )
-    encrypted_value: Mapped[str] = mapped_column(
-        Text, nullable=False
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    encrypted_value: Mapped[str] = mapped_column(Text, nullable=False)
     base_url: Mapped[str | None] = mapped_column(
         String(1024), nullable=True, default=None
     )
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        server_default=func.now()
-    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now()
     )
-    last_accessed_at: Mapped[datetime | None] = mapped_column(
-        default=None
-    )
+    last_accessed_at: Mapped[datetime | None] = mapped_column(default=None)
 
     __table_args__ = (
         UniqueConstraint(
-            "provider", "name",
+            "provider",
+            "name",
             name="uq_credentials_provider_name",
         ),
         Index("ix_credentials_provider", "provider"),

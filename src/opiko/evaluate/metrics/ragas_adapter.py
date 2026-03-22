@@ -147,7 +147,11 @@ class RagasAdapter:
         ground_truth: str | None = None,
     ) -> MetricScore:
         return await self._run_metric(
-            "context_precision", query, answer, contexts, ground_truth,
+            "context_precision",
+            query,
+            answer,
+            contexts,
+            ground_truth,
         )
 
     async def evaluate_context_recall(
@@ -158,7 +162,11 @@ class RagasAdapter:
         ground_truth: str | None = None,
     ) -> MetricScore:
         return await self._run_metric(
-            "context_recall", query, answer, contexts, ground_truth,
+            "context_recall",
+            query,
+            answer,
+            contexts,
+            ground_truth,
         )
 
     async def evaluate_hallucination(

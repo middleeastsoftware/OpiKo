@@ -13,7 +13,8 @@ from opiko.cli import cli
 def test_run_command(mock_run: AsyncMock) -> None:
     runner = CliRunner()
     result = runner.invoke(
-        cli, ["ingest", "run", "--source", "/data"],
+        cli,
+        ["ingest", "run", "--source", "/data"],
     )
     assert result.exit_code == 0
     mock_run.assert_called_once_with("/data", None, "default", False)
@@ -119,7 +120,8 @@ def test_enrich_command(mock_enrich: AsyncMock) -> None:
 def test_enrich_with_type_and_force(mock_enrich: AsyncMock) -> None:
     runner = CliRunner()
     result = runner.invoke(
-        cli, ["ingest", "enrich", "--type", "summary", "--force"],
+        cli,
+        ["ingest", "enrich", "--type", "summary", "--force"],
     )
     assert result.exit_code == 0
     mock_enrich.assert_called_once_with("summary", True)
@@ -129,7 +131,8 @@ def test_enrich_with_type_and_force(mock_enrich: AsyncMock) -> None:
 def test_watch_command(mock_watcher: AsyncMock) -> None:
     runner = CliRunner()
     result = runner.invoke(
-        cli, ["ingest", "watch", "--source", "/tmp"],
+        cli,
+        ["ingest", "watch", "--source", "/tmp"],
     )
     assert result.exit_code == 0
     mock_watcher.assert_called_once_with("/tmp", None, "default", False)
@@ -141,10 +144,14 @@ def test_watch_with_options(mock_watcher: AsyncMock) -> None:
     result = runner.invoke(
         cli,
         [
-            "ingest", "watch",
-            "--source", "/tmp",
-            "--profile", "legal",
-            "--collection", "legal_docs",
+            "ingest",
+            "watch",
+            "--source",
+            "/tmp",
+            "--profile",
+            "legal",
+            "--collection",
+            "legal_docs",
             "--no-initial-scan",
         ],
     )

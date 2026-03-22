@@ -51,7 +51,8 @@ def ingest() -> None:
     help="Logical collection to ingest into.",
 )
 @click.option(
-    "--yes", "-y",
+    "--yes",
+    "-y",
     is_flag=True,
     help="Skip confirmation prompts.",
 )
@@ -101,7 +102,8 @@ async def _run_pipeline(
     if src_path.is_dir() and not skip_confirm:
         registry = create_default_registry()
         files = [
-            f for f in sorted(src_path.rglob("*"))
+            f
+            for f in sorted(src_path.rglob("*"))
             if f.is_file() and registry.supports(str(f))
         ]
         if not files:
@@ -236,7 +238,9 @@ async def _interactive_ingest(
         pipeline = await build_ingest_pipeline(conn, settings)
         for f in selected_files:
             report = await pipeline.run(
-                str(f), profile, collection=collection,
+                str(f),
+                profile,
+                collection=collection,
             )
             click.echo(
                 f"  {f.name}: {report.job.status} "
@@ -952,11 +956,17 @@ async def _eval_batch(input_path: str) -> None:
         click.echo(f"\n{'Metric':<25s} {'Average':>8s}")
         click.echo("-" * 35)
         click.echo(f"{'Faithfulness':<25s} {batch.summary.avg_faithfulness:8.3f}")
-        click.echo(f"{'Answer Relevancy':<25s} {batch.summary.avg_answer_relevancy:8.3f}")
-        click.echo(f"{'Context Precision':<25s} {batch.summary.avg_context_precision:8.3f}")
+        click.echo(
+            f"{'Answer Relevancy':<25s} {batch.summary.avg_answer_relevancy:8.3f}"
+        )
+        click.echo(
+            f"{'Context Precision':<25s} {batch.summary.avg_context_precision:8.3f}"
+        )
         click.echo(f"{'Context Recall':<25s} {batch.summary.avg_context_recall:8.3f}")
         click.echo(f"{'Hallucination':<25s} {batch.summary.avg_hallucination:8.3f}")
-        click.echo(f"{'Citation Accuracy':<25s} {batch.summary.avg_citation_accuracy:8.3f}")
+        click.echo(
+            f"{'Citation Accuracy':<25s} {batch.summary.avg_citation_accuracy:8.3f}"
+        )
         click.echo(f"{'Overall':<25s} {batch.summary.avg_overall_score:8.3f}")
         click.echo("-" * 35)
         click.echo(
@@ -988,8 +998,7 @@ async def _eval_history(limit: int) -> None:
             return
 
         click.echo(
-            f"{'ID':36s}  {'QUERY':60s}  {'SCORE':>6s}  "
-            f"{'TARGET':>10s}  {'TIME':19s}",
+            f"{'ID':36s}  {'QUERY':60s}  {'SCORE':>6s}  {'TARGET':>10s}  {'TIME':19s}",
         )
         for entry in logs:
             q = entry.query_text[:57]

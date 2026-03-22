@@ -53,16 +53,10 @@ class TestCollectionName:
         assert qdrant_collection_name("my-model") == "opiko_my-model"
 
     def test_slashes_replaced(self) -> None:
-        assert (
-            qdrant_collection_name("org/model-v2")
-            == "opiko_org_model-v2"
-        )
+        assert qdrant_collection_name("org/model-v2") == "opiko_org_model-v2"
 
     def test_spaces_replaced(self) -> None:
-        assert (
-            qdrant_collection_name("my model")
-            == "opiko_my_model"
-        )
+        assert qdrant_collection_name("my model") == "opiko_my_model"
 
 
 class TestEmbedJob:
@@ -79,7 +73,9 @@ class TestEmbedJob:
         )
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         result = await job.run()
@@ -108,7 +104,9 @@ class TestEmbedJob:
         vector_store.upsert = AsyncMock()
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         result = await job.run()
@@ -116,9 +114,7 @@ class TestEmbedJob:
         assert result == 2
         vector_store.upsert.assert_awaited_once()
         # Should have been called with processing then completed
-        assert (
-            chunk_repo.update_embedding_status.await_count == 2
-        )
+        assert chunk_repo.update_embedding_status.await_count == 2
 
     @pytest.mark.asyncio
     async def test_multi_batch_loop(self) -> None:
@@ -143,7 +139,9 @@ class TestEmbedJob:
         vector_store.upsert = AsyncMock()
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         result = await job.run()
@@ -171,7 +169,9 @@ class TestEmbedJob:
         )
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
 
@@ -198,13 +198,16 @@ class TestEmbedJob:
         vector_store.create_collection = AsyncMock()
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         await job.run()
 
         vector_store.create_collection.assert_awaited_once_with(
-            "opiko_test-model", 128,
+            "opiko_test-model",
+            128,
         )
 
     @pytest.mark.asyncio
@@ -219,7 +222,9 @@ class TestEmbedJob:
         vector_store.delete_collection = AsyncMock()
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         await job.reset_for_model_switch("old-model")
@@ -258,7 +263,9 @@ class TestEmbedJob:
         vector_store.upsert = AsyncMock()
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         job._embed_with_retry.retry.wait = wait_none()
@@ -291,7 +298,9 @@ class TestEmbedJob:
         )
 
         job = EmbedJob(
-            embedder, chunk_repo, vector_store,
+            embedder,
+            chunk_repo,
+            vector_store,
             _make_settings(),
         )
         job._embed_with_retry.retry.wait = wait_none()

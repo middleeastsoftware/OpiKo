@@ -38,7 +38,9 @@ class CohereReranker(BaseReranker):
         reraise=True,
     )
     async def _rerank_with_retry(
-        self, query: str, documents: list[str],
+        self,
+        query: str,
+        documents: list[str],
     ) -> cohere.V2RerankResponse:
         return await self._client.rerank(
             query=query,
@@ -59,9 +61,6 @@ class CohereReranker(BaseReranker):
             documents = [c.content for c in chunks]
             response = await self._rerank_with_retry(query, documents)
 
-            scored = [
-                (chunks[r.index], r.relevance_score)
-                for r in response.results
-            ]
+            scored = [(chunks[r.index], r.relevance_score) for r in response.results]
             scored.sort(key=lambda x: x[1], reverse=True)
             return scored

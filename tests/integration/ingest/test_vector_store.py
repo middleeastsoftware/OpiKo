@@ -18,9 +18,7 @@ TEST_DIMENSION = 4
 @pytest.fixture
 async def qdrant_client():
     settings = OpiKoSettings()
-    client = AsyncQdrantClient(
-        host=settings.qdrant_host, port=settings.qdrant_port
-    )
+    client = AsyncQdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
     yield client
     # Cleanup
     if await client.collection_exists(TEST_COLLECTION):

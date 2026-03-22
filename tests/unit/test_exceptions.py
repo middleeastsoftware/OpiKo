@@ -73,9 +73,7 @@ class TestCatchAllBehavior:
         "exc_class",
         [LoaderError, ChunkerError, EmbedderError, StoreError],
     )
-    def test_subtype_not_caught_by_sibling(
-        self, exc_class: type[OpikoError]
-    ) -> None:
+    def test_subtype_not_caught_by_sibling(self, exc_class: type[OpikoError]) -> None:
         """Subtypes are independent -- one does not catch another."""
         other_classes = {LoaderError, ChunkerError, EmbedderError, StoreError} - {
             exc_class

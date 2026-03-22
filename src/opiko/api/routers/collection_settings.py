@@ -197,8 +197,7 @@ async def set_collection_settings_batch(
     response_model=CollectionSettingDeleteResponse,
     summary="Delete a collection setting",
     description=(
-        "Remove a collection setting override. The setting reverts to the "
-        "global value."
+        "Remove a collection setting override. The setting reverts to the global value."
     ),
 )
 async def delete_collection_setting(

@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from pptx import Presentation
 from opentelemetry import trace
+from pptx import Presentation
 
 from opiko.ingest.db.pg_models import FileType
 from opiko.ingest.loaders.base import BaseLoader
@@ -55,9 +55,7 @@ class PptxLoader(BaseLoader):
                             parts.append(text)
                 if shape.has_table:
                     for row in shape.table.rows:
-                        row_text = " | ".join(
-                            cell.text.strip() for cell in row.cells
-                        )
+                        row_text = " | ".join(cell.text.strip() for cell in row.cells)
                         if row_text.strip():
                             parts.append(row_text)
             if len(parts) > 1:  # more than just the slide header

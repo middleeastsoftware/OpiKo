@@ -84,9 +84,8 @@ class PgChunkRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> list[Chunk]:
         async with self._session_scope(session) as s:
-            stmt = (
-                select(ChunkModel)
-                .where(ChunkModel.embedding_status == EmbeddingStatus.pending)
+            stmt = select(ChunkModel).where(
+                ChunkModel.embedding_status == EmbeddingStatus.pending
             )
             if collection is not None:
                 stmt = stmt.join(
@@ -104,12 +103,9 @@ class PgChunkRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> list[Chunk]:
         async with self._session_scope(session) as s:
-            stmt = (
-                select(ChunkModel)
-                .where(
-                    ChunkModel.enrichment_status.in_(
-                        [EnrichmentStatus.pending, EnrichmentStatus.failed]
-                    )
+            stmt = select(ChunkModel).where(
+                ChunkModel.enrichment_status.in_(
+                    [EnrichmentStatus.pending, EnrichmentStatus.failed]
                 )
             )
             if collection is not None:
@@ -132,11 +128,7 @@ class PgChunkRepo(PgRepoBase):
             values: dict[str, object] = {"embedding_status": status}
             if model is not None:
                 values["embedding_model"] = model
-            stmt = (
-                update(ChunkModel)
-                .where(ChunkModel.id.in_(ids))
-                .values(**values)
-            )
+            stmt = update(ChunkModel).where(ChunkModel.id.in_(ids)).values(**values)
             await s.execute(stmt)
 
     async def update_enrichment_status(
@@ -161,12 +153,9 @@ class PgChunkRepo(PgRepoBase):
     ) -> int:
         """Reset all chunks to pending embedding status."""
         async with self._session_scope(session) as s:
-            stmt = (
-                update(ChunkModel)
-                .values(
-                    embedding_status=EmbeddingStatus.pending,
-                    embedding_model=None,
-                )
+            stmt = update(ChunkModel).values(
+                embedding_status=EmbeddingStatus.pending,
+                embedding_model=None,
             )
             result = await s.execute(stmt)
             return int(result.rowcount)  # type: ignore[attr-defined]
@@ -178,10 +167,7 @@ class PgChunkRepo(PgRepoBase):
     ) -> int:
         """Reset all chunks to pending enrichment status."""
         async with self._session_scope(session) as s:
-            stmt = (
-                update(ChunkModel)
-                .values(enrichment_status=EnrichmentStatus.pending)
-            )
+            stmt = update(ChunkModel).values(enrichment_status=EnrichmentStatus.pending)
             result = await s.execute(stmt)
             return int(result.rowcount)  # type: ignore[attr-defined]
 
@@ -220,8 +206,6 @@ class PgChunkRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> int:
         async with self._session_scope(session) as s:
-            stmt = delete(ChunkModel).where(
-                ChunkModel.document_id == document_id
-            )
+            stmt = delete(ChunkModel).where(ChunkModel.document_id == document_id)
             result = await s.execute(stmt)
             return int(result.rowcount)  # type: ignore[attr-defined]

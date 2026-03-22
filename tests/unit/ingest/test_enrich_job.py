@@ -55,7 +55,9 @@ class TestEnrichJob:
         enrichment_repo = AsyncMock()
 
         job = EnrichJob(
-            [enricher], chunk_repo, enrichment_repo,
+            [enricher],
+            chunk_repo,
+            enrichment_repo,
             _make_settings(),
         )
         result = await job.run()
@@ -84,16 +86,16 @@ class TestEnrichJob:
         enrichment_repo = AsyncMock()
 
         job = EnrichJob(
-            [enricher], chunk_repo, enrichment_repo,
+            [enricher],
+            chunk_repo,
+            enrichment_repo,
             _make_settings(),
         )
         total = await job.run()
 
         assert total == 2
         enrichment_repo.bulk_upsert.assert_awaited_once()
-        assert (
-            chunk_repo.update_enrichment_status.await_count == 2
-        )
+        assert chunk_repo.update_enrichment_status.await_count == 2
 
     @pytest.mark.asyncio
     async def test_force_resets_status(self) -> None:
@@ -108,7 +110,9 @@ class TestEnrichJob:
         enrichment_repo = AsyncMock()
 
         job = EnrichJob(
-            [enricher], chunk_repo, enrichment_repo,
+            [enricher],
+            chunk_repo,
+            enrichment_repo,
             _make_settings(),
         )
         await job.run(force=True)
@@ -131,7 +135,9 @@ class TestEnrichJob:
         enrichment_repo = AsyncMock()
 
         job = EnrichJob(
-            [failing], chunk_repo, enrichment_repo,
+            [failing],
+            chunk_repo,
+            enrichment_repo,
             _make_settings(),
         )
         job._enrich_with_retry.retry.wait = wait_none()
@@ -213,7 +219,9 @@ class TestEnrichJob:
         )
 
         job = EnrichJob(
-            [enricher], chunk_repo, enrichment_repo,
+            [enricher],
+            chunk_repo,
+            enrichment_repo,
             _make_settings(),
         )
 
@@ -230,10 +238,14 @@ class TestMergeResults:
         cid = uuid.uuid4()
         did = uuid.uuid4()
         a = EnrichmentResult(
-            chunk_id=cid, document_id=did, summary="s",
+            chunk_id=cid,
+            document_id=did,
+            summary="s",
         )
         b = EnrichmentResult(
-            chunk_id=cid, document_id=did, keywords=["k"],
+            chunk_id=cid,
+            document_id=did,
+            keywords=["k"],
         )
         merged = _merge_results(a, b)
         assert merged.summary == "s"
@@ -243,10 +255,14 @@ class TestMergeResults:
         cid = uuid.uuid4()
         did = uuid.uuid4()
         a = EnrichmentResult(
-            chunk_id=cid, document_id=did, summary="old",
+            chunk_id=cid,
+            document_id=did,
+            summary="old",
         )
         b = EnrichmentResult(
-            chunk_id=cid, document_id=did, summary="new",
+            chunk_id=cid,
+            document_id=did,
+            summary="new",
         )
         merged = _merge_results(a, b)
         assert merged.summary == "new"

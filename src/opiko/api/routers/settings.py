@@ -83,9 +83,7 @@ async def get_settings(
     settings: SettingsDep,
     settings_resolver: SettingsResolverDep,
 ) -> SettingsResponse:
-    return SettingsResponse(
-        settings=_resolve_settings(settings, settings_resolver)
-    )
+    return SettingsResponse(settings=_resolve_settings(settings, settings_resolver))
 
 
 @router.get(

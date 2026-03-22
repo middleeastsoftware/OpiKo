@@ -29,8 +29,7 @@ from opiko.shared.exceptions import StoreError
 _MIME_MAP: dict[FileType, str] = {
     FileType.pdf: "application/pdf",
     FileType.docx: (
-        "application/vnd.openxmlformats-officedocument"
-        ".wordprocessingml.document"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ),
     FileType.markdown: "text/markdown",
     FileType.txt: "text/plain",
@@ -110,17 +109,16 @@ class StoreCoordinator:
                 if self._object_store is not None and doc.raw_bytes is not None:
                     try:
                         filename = (
-                            doc.original_filename
-                            or PurePosixPath(doc.source).name
+                            doc.original_filename or PurePosixPath(doc.source).name
                         )
-                        s3_key = (
-                            f"documents/{doc.collection}/{doc.id}/{filename}"
-                        )
+                        s3_key = f"documents/{doc.collection}/{doc.id}/{filename}"
                         content_type = _MIME_MAP.get(
                             doc.file_type, "application/octet-stream"
                         )
                         await self._object_store.put(
-                            s3_key, doc.raw_bytes, content_type,
+                            s3_key,
+                            doc.raw_bytes,
+                            content_type,
                         )
                         await self._doc_repo.update_s3_key(doc.id, s3_key)
                     except Exception:

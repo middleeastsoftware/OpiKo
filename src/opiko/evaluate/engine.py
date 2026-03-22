@@ -169,9 +169,9 @@ class EvalEngine:
                 avg_citation_accuracy=_avg("citation_accuracy"),
                 avg_overall_score=_avg("overall_score"),
                 below_threshold_count=sum(
-                    1 for r in results
-                    if r.overall_score
-                    < self._settings.evaluate_overall_threshold
+                    1
+                    for r in results
+                    if r.overall_score < self._settings.evaluate_overall_threshold
                 ),
             )
 

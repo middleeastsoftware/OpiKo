@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from types import TracebackType
+from typing import TYPE_CHECKING
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from qdrant_client import AsyncQdrantClient
@@ -25,7 +25,6 @@ class ConnectionManager:
     """Manages lifecycle of all storage connections."""
 
     def __init__(self, settings: OpiKoSettings) -> None:
-        from opiko.ingest.repositories.object_store import BaseObjectStore
 
         self._settings = settings
         self._pg_engine: AsyncEngine | None = None

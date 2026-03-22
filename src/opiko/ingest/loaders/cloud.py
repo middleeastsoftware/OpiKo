@@ -63,7 +63,7 @@ class CloudLoader(BaseLoader):
 
     @staticmethod
     def _parse_s3_uri(uri: str) -> tuple[str, str]:
-        without_scheme = uri[len("s3://"):]
+        without_scheme = uri[len("s3://") :]
         bucket, _, key = without_scheme.partition("/")
         if not key:
             msg = f"Invalid S3 URI (no key): {uri}"

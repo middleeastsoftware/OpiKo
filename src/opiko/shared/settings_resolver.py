@@ -76,9 +76,7 @@ class SettingsResolver:
 
     async def load_overrides(self) -> None:
         """Bulk-load all overrides from DB into the cache."""
-        repo: PgSettingsOverrideRepo | None = object.__getattribute__(
-            self, "_repo"
-        )
+        repo: PgSettingsOverrideRepo | None = object.__getattribute__(self, "_repo")
         if repo is None:
             return
 

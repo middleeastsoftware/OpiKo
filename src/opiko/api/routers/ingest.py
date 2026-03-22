@@ -87,9 +87,15 @@ async def ingest_run(
         body.source,
         profile,
         collection=body.collection,
-        embedding_override=body.embedding.model_dump(exclude_none=True) if body.embedding else None,
-        chunking_override=body.chunking.model_dump(exclude_none=True) if body.chunking else None,
-        cleaning_override=body.cleaning.model_dump(exclude_none=True) if body.cleaning else None,
+        embedding_override=body.embedding.model_dump(exclude_none=True)
+        if body.embedding
+        else None,
+        chunking_override=body.chunking.model_dump(exclude_none=True)
+        if body.chunking
+        else None,
+        cleaning_override=body.cleaning.model_dump(exclude_none=True)
+        if body.cleaning
+        else None,
     )
     return IngestReportResponse(**report.model_dump())
 
@@ -131,9 +137,7 @@ async def ingest_content(
     if req.profile:
         profile = load_profile(req.profile)
 
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=suffix, delete=False
-    ) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=suffix, delete=False) as f:
         f.write(req.content)
         temp_path = f.name
 
@@ -145,9 +149,15 @@ async def ingest_content(
             profile,
             collection=req.collection,
             original_filename=display_source,
-            embedding_override=req.embedding.model_dump(exclude_none=True) if req.embedding else None,
-            chunking_override=req.chunking.model_dump(exclude_none=True) if req.chunking else None,
-            cleaning_override=req.cleaning.model_dump(exclude_none=True) if req.cleaning else None,
+            embedding_override=req.embedding.model_dump(exclude_none=True)
+            if req.embedding
+            else None,
+            chunking_override=req.chunking.model_dump(exclude_none=True)
+            if req.chunking
+            else None,
+            cleaning_override=req.cleaning.model_dump(exclude_none=True)
+            if req.cleaning
+            else None,
         )
         return IngestReportResponse(**report.model_dump())
     finally:
@@ -333,7 +343,12 @@ async def get_job(
         "Only jobs with status `queued` or `running` can be cancelled. "
         "Returns 404 if the job does not exist or is not in a cancellable state."
     ),
-    responses={404: {"model": ErrorResponse, "description": "Job not found or not cancellable."}},
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "Job not found or not cancellable.",
+        }
+    },
 )
 async def cancel_job(
     job_id: uuid.UUID,
@@ -622,7 +637,8 @@ async def get_document(
     chunks = await chunk_repo.get_by_document(doc_id)
     return DocumentDetail(
         document=DocumentSummary(
-            **doc.model_dump(), has_archived_file=doc.s3_key is not None,
+            **doc.model_dump(),
+            has_archived_file=doc.s3_key is not None,
         ),
         chunks=[c.model_dump() for c in chunks],
     )
@@ -653,10 +669,7 @@ async def delete_document_endpoint(
 
 _MIME_MAP: dict[str, str] = {
     "pdf": "application/pdf",
-    "docx": (
-        "application/vnd.openxmlformats-officedocument"
-        ".wordprocessingml.document"
-    ),
+    "docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     "markdown": "text/markdown",
     "txt": "text/plain",
     "html": "text/html",
@@ -687,7 +700,8 @@ async def download_document_file(
 
     if conn.object_store is None:
         raise HTTPException(
-            status_code=404, detail="Object storage not configured",
+            status_code=404,
+            detail="Object storage not configured",
         )
 
     doc_repo = PgDocumentRepo(conn.pg_session_factory)
@@ -697,7 +711,8 @@ async def download_document_file(
 
     if doc.s3_key is None:
         raise HTTPException(
-            status_code=404, detail="No archived file available",
+            status_code=404,
+            detail="No archived file available",
         )
 
     data = await conn.object_store.get(doc.s3_key)

@@ -16,9 +16,7 @@ class BaseVectorStore(abc.ABC):
     """Abstract interface for vector storage."""
 
     @abc.abstractmethod
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         """Insert or update embedded chunks in the vector store.
 
         Args:
@@ -31,9 +29,7 @@ class BaseVectorStore(abc.ABC):
         ...
 
     @abc.abstractmethod
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         """Delete vectors by their IDs from a collection.
 
         Args:
@@ -127,9 +123,7 @@ class QdrantVectorStore(BaseVectorStore):
     async def collection_exists(self, name: str) -> bool:
         return await self._client.collection_exists(name)
 
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         try:
             points = [
                 models.PointStruct(
@@ -146,9 +140,7 @@ class QdrantVectorStore(BaseVectorStore):
                 )
                 for chunk in chunks
             ]
-            await self._client.upsert(
-                collection_name=collection_name, points=points
-            )
+            await self._client.upsert(collection_name=collection_name, points=points)
         except StoreError:
             raise
         except Exception as exc:
@@ -183,9 +175,7 @@ class QdrantVectorStore(BaseVectorStore):
                     )
                 )
             query_filter = (
-                models.Filter(must=must_conditions)
-                if must_conditions
-                else None
+                models.Filter(must=must_conditions) if must_conditions else None
             )
 
             results = await self._client.query_points(
@@ -199,9 +189,7 @@ class QdrantVectorStore(BaseVectorStore):
                 {
                     "chunk_id": hit.payload.get("chunk_id") if hit.payload else None,
                     "document_id": (
-                        hit.payload.get("document_id")
-                        if hit.payload
-                        else None
+                        hit.payload.get("document_id") if hit.payload else None
                     ),
                     "score": hit.score,
                     "payload": hit.payload or {},
@@ -213,9 +201,7 @@ class QdrantVectorStore(BaseVectorStore):
         except Exception as exc:
             raise StoreError(f"Vector search failed: {exc}") from exc
 
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         await self._client.delete(
             collection_name=collection_name,
             points_selector=models.PointIdsList(

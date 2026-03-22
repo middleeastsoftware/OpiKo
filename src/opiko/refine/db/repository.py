@@ -73,7 +73,8 @@ class PgRefineLogRepo:
             return await session.get(RefineLogModel, log_id)
 
     async def list_by_search(
-        self, search_log_id: uuid.UUID,
+        self,
+        search_log_id: uuid.UUID,
     ) -> list[RefineLogModel]:
         """Fetch all refine log entries linked to a search log."""
         async with self._session_factory() as session:

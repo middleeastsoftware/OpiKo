@@ -15,8 +15,8 @@ from opiko.retrieve.hydrator import ResultHydrator
 from opiko.retrieve.logger import SearchLogger
 from opiko.retrieve.models import SearchQuery, SearchResponse
 from opiko.shared.config import OpiKoSettings, qdrant_collection_name
-from opiko.shared.settings_resolver import SettingsResolver
 from opiko.shared.exceptions import RetrieveError
+from opiko.shared.settings_resolver import SettingsResolver
 
 tracer = trace.get_tracer(__name__)
 

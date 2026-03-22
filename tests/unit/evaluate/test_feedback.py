@@ -48,38 +48,38 @@ def test_all_passing(analyzer):
 
 
 def test_low_context_precision(analyzer):
-    target, reason, retry = analyzer.analyze(_result(context_precision=0.3))
+    target, reason, _retry = analyzer.analyze(_result(context_precision=0.3))
     assert target == "retrieve"
     assert "context_precision" in (reason or "").lower()
 
 
 def test_low_context_recall(analyzer):
-    target, reason, retry = analyzer.analyze(_result(context_recall=0.3))
+    target, _reason, _retry = analyzer.analyze(_result(context_recall=0.3))
     assert target == "retrieve"
 
 
 def test_low_faithfulness(analyzer):
-    target, reason, retry = analyzer.analyze(_result(faithfulness=0.3))
+    target, _reason, _retry = analyzer.analyze(_result(faithfulness=0.3))
     assert target == "refine"
 
 
 def test_high_hallucination(analyzer):
-    target, reason, retry = analyzer.analyze(_result(hallucination=0.8))
+    target, _reason, _retry = analyzer.analyze(_result(hallucination=0.8))
     assert target == "refine"
 
 
 def test_low_answer_relevancy(analyzer):
-    target, reason, retry = analyzer.analyze(_result(answer_relevancy=0.3))
+    target, _reason, _retry = analyzer.analyze(_result(answer_relevancy=0.3))
     assert target == "generate"
 
 
 def test_low_citation_accuracy(analyzer):
-    target, reason, retry = analyzer.analyze(_result(citation_accuracy=0.3))
+    target, _reason, _retry = analyzer.analyze(_result(citation_accuracy=0.3))
     assert target == "generate"
 
 
 def test_worst_deviation_wins(analyzer):
-    target, reason, retry = analyzer.analyze(
+    target, _reason, _retry = analyzer.analyze(
         _result(context_precision=0.1, answer_relevancy=0.5),
     )
     assert target == "retrieve"
@@ -88,17 +88,17 @@ def test_worst_deviation_wins(analyzer):
 def test_needs_retry_with_auto_retry():
     settings_with_retry = OpiKoSettings(evaluate_auto_retry=True)
     analyzer = FeedbackAnalyzer(settings_with_retry)
-    target, reason, retry = analyzer.analyze(_result(faithfulness=0.3))
+    _target, _reason, retry = analyzer.analyze(_result(faithfulness=0.3))
     assert retry is True
 
 
 def test_no_retry_without_auto_retry(analyzer):
-    target, reason, retry = analyzer.analyze(_result(faithfulness=0.3))
+    _target, _reason, retry = analyzer.analyze(_result(faithfulness=0.3))
     assert retry is False
 
 
 def test_reason_lists_all_failing(analyzer):
-    target, reason, retry = analyzer.analyze(
+    _target, reason, _retry = analyzer.analyze(
         _result(faithfulness=0.3, context_recall=0.2),
     )
     assert "faithfulness" in (reason or "").lower()

@@ -52,7 +52,8 @@ class TestCredentialRecord:
 
     def test_with_base_url(self) -> None:
         record = CredentialRecord(
-            api_key="sk-test", base_url="https://proxy.example.com/v1",
+            api_key="sk-test",
+            base_url="https://proxy.example.com/v1",
         )
         assert record.api_key == "sk-test"
         assert record.base_url == "https://proxy.example.com/v1"

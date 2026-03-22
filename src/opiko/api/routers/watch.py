@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -60,7 +61,9 @@ async def _watch_loop(
                     # Record on first encounter; only trigger on subsequent scans
                     seen_mtimes[fpath] = mtime
                     if not first_scan:
-                        logger.info("New file detected: %s (watcher %s)", fpath, watch_id)
+                        logger.info(
+                            "New file detected: %s (watcher %s)", fpath, watch_id
+                        )
                 elif mtime > prev:
                     seen_mtimes[fpath] = mtime
                     logger.info("File changed: %s (watcher %s)", fpath, watch_id)
@@ -101,7 +104,7 @@ async def start_watch(req: WatchRequest) -> WatchResponse:
         "profile": req.profile,
         "recursive": req.recursive,
         "status": "running",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "task": task,
     }
     _active_watchers[watch_id] = entry
@@ -166,8 +169,6 @@ async def stop_watch(watch_id: str) -> dict:
         raise HTTPException(status_code=404, detail="Watcher not found")
     w = _active_watchers.pop(watch_id)
     w["task"].cancel()
-    try:
+    with contextlib.suppress(asyncio.CancelledError):
         await w["task"]
-    except asyncio.CancelledError:
-        pass
     return {"message": "Watcher stopped", "id": watch_id}

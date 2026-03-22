@@ -144,12 +144,9 @@ class RefinePipeline:
 
                 # Rebuild working list in reranked order
                 working = [chunk for chunk, _ in scored_pairs]
-                rerank_scores = {
-                    chunk.chunk_id: score for chunk, score in scored_pairs
-                }
-                steps_applied.append(
-                    f"rerank:{cfg.rerank_provider or self._settings.refine_rerank_provider}"
-                )
+                rerank_scores = {chunk.chunk_id: score for chunk, score in scored_pairs}
+                rr_prov = cfg.rerank_provider or self._settings.refine_rerank_provider
+                steps_applied.append(f"rerank:{rr_prov}")
 
             # ---- Step 5: Top-N cut ----
             working = working[: cfg.top_n]
@@ -193,7 +190,7 @@ class RefinePipeline:
             )
 
             logger.info(
-                "Refine completed: {input} -> {output} chunks in {ms:.1f}ms | steps={steps}",
+                "Refine: {input} -> {output} chunks, {ms:.1f}ms, steps={steps}",
                 input=len(chunks),
                 output=len(ranked_chunks),
                 ms=elapsed,

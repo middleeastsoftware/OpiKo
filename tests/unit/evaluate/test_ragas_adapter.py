@@ -82,7 +82,10 @@ async def test_evaluate_all_clamps_out_of_range(adapter):
 @pytest.mark.asyncio
 async def test_context_recall_without_ground_truth(adapter):
     result = await adapter.evaluate_context_recall(
-        "query", "answer", ["ctx"], ground_truth=None,
+        "query",
+        "answer",
+        ["ctx"],
+        ground_truth=None,
     )
     assert result.score == 0.0
     assert "ground_truth" in (result.reason or "")

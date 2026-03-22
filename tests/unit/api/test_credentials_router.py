@@ -130,7 +130,9 @@ class TestStoreCredential:
         data = resp.json()
         assert data["base_url"] == "https://proxy.example.com/v1"
         mock_repo.store.assert_called_once_with(
-            "openai", "default", "sk-test",
+            "openai",
+            "default",
+            "sk-test",
             base_url="https://proxy.example.com/v1",
         )
 
@@ -288,13 +290,16 @@ class TestValidateCredential:
             model="text-embedding-3-small",
             latency_ms=50.0,
         )
-        with patch(
-            "opiko.api.routers.credentials.PgCredentialRepo",
-        ) as MockRepo, patch(
-            "opiko.api.routers.credentials.ProviderValidator.validate",
-            new_callable=AsyncMock,
-            return_value=result,
-        ) as mock_validate:
+        with (
+            patch(
+                "opiko.api.routers.credentials.PgCredentialRepo",
+            ) as MockRepo,
+            patch(
+                "opiko.api.routers.credentials.ProviderValidator.validate",
+                new_callable=AsyncMock,
+                return_value=result,
+            ) as mock_validate,
+        ):
             MockRepo.return_value.get_value = AsyncMock(return_value="sk-from-db")
             client = TestClient(app, raise_server_exceptions=False)
             resp = client.post(

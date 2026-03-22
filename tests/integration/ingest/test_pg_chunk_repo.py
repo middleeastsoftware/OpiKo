@@ -84,16 +84,12 @@ async def test_update_enrichment_status(
     chunk = make_chunk(doc.id, 0)
     await repo.bulk_insert([chunk])
 
-    await repo.update_enrichment_status(
-        [chunk.id], EnrichmentStatus.completed
-    )
+    await repo.update_enrichment_status([chunk.id], EnrichmentStatus.completed)
     fetched = await repo.get_by_document(doc.id)
     assert fetched[0].enrichment_status == EnrichmentStatus.completed
 
 
-async def test_delete_by_document(
-    doc_repo: PgDocumentRepo, repo: PgChunkRepo
-) -> None:
+async def test_delete_by_document(doc_repo: PgDocumentRepo, repo: PgChunkRepo) -> None:
     doc = make_document()
     await doc_repo.create(doc)
     await repo.bulk_insert([make_chunk(doc.id, i) for i in range(3)])

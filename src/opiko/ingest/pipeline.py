@@ -269,7 +269,7 @@ class IngestPipeline:
             loader = self._registry.get_loader(source)
             doc = await loader.load(source)
 
-            # Override source with original filename if provided (e.g., content ingestion uses temp files)
+            # Use original filename as source if provided
             if original_filename:
                 doc = doc.model_copy(update={"source": original_filename})
 

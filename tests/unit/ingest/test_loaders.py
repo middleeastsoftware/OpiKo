@@ -213,7 +213,9 @@ class TestDocxLoader:
         docx_target = "opiko.ingest.loaders.docx.docx.Document"
         with (
             patch(docx_target, return_value=mock_document),
-            patch("opiko.ingest.loaders.docx.Path.read_bytes", return_value=b"fake-docx"),
+            patch(
+                "opiko.ingest.loaders.docx.Path.read_bytes", return_value=b"fake-docx"
+            ),
         ):
             loader = DocxLoader()
             doc = await loader.load("test.docx")
@@ -238,7 +240,9 @@ class TestUrlLoader:
     @pytest.mark.asyncio
     async def test_load_url(self) -> None:
         html = "<html><body><h1>Title</h1><p>Body text</p></body></html>"
-        mock_response = httpx.Response(200, text=html, request=httpx.Request("GET", "http://example.com"))
+        mock_response = httpx.Response(
+            200, text=html, request=httpx.Request("GET", "http://example.com")
+        )
 
         mock_client = AsyncMock(spec=httpx.AsyncClient)
         mock_client.get = AsyncMock(return_value=mock_response)
@@ -254,7 +258,9 @@ class TestUrlLoader:
     @pytest.mark.asyncio
     async def test_accepts_shared_client(self) -> None:
         html = "<p>Hello</p>"
-        mock_response = httpx.Response(200, text=html, request=httpx.Request("GET", "http://x.com"))
+        mock_response = httpx.Response(
+            200, text=html, request=httpx.Request("GET", "http://x.com")
+        )
 
         mock_client = AsyncMock(spec=httpx.AsyncClient)
         mock_client.get = AsyncMock(return_value=mock_response)

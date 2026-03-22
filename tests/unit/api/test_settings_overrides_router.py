@@ -339,9 +339,7 @@ class TestAuditLog:
             MockRepo.return_value.get_audit_log = AsyncMock(return_value=[])
 
             client = TestClient(app, raise_server_exceptions=False)
-            resp = client.get(
-                "/settings/overrides/audit?key=retrieve_top_k"
-            )
+            resp = client.get("/settings/overrides/audit?key=retrieve_top_k")
 
         assert resp.status_code == 200
         MockRepo.return_value.get_audit_log.assert_called_once_with(

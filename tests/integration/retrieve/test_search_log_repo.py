@@ -126,7 +126,5 @@ async def test_columns_persisted_correctly(repo: PgSearchLogRepo) -> None:
     assert fetched.top_k == 10
     assert fetched.score_threshold == pytest.approx(0.5)
     assert fetched.result_chunk_ids == chunk_ids
-    assert fetched.result_scores == [
-        pytest.approx(s) for s in scores
-    ]
+    assert fetched.result_scores == [pytest.approx(s) for s in scores]
     assert fetched.filters_applied == filters

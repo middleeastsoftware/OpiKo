@@ -39,7 +39,10 @@ class MarkdownLoader(BaseLoader):
             content = raw.decode("utf-8")
             file_type = _EXT_MAP[path.suffix.lower()]
             return self._build_document(
-                source, content, file_type, raw_bytes=raw,
+                source,
+                content,
+                file_type,
+                raw_bytes=raw,
             )
         except LoaderError:
             raise

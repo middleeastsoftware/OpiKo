@@ -122,7 +122,8 @@ async def get_eval_detail(
     log = await repo.get_by_id(eval_id)
     if log is None:
         raise HTTPException(
-            status_code=404, detail="Eval log not found",
+            status_code=404,
+            detail="Eval log not found",
         )
     return EvalDetailResponse(
         id=log.id,

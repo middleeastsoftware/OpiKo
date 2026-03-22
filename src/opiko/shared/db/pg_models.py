@@ -42,9 +42,7 @@ class SettingsAuditLogModel(Base):
 
     __tablename__ = "settings_audit_log"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     key: Mapped[str] = mapped_column(String(100), nullable=False)
     old_value: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     new_value: Mapped[dict] = mapped_column(JSONB, nullable=False)
@@ -53,9 +51,7 @@ class SettingsAuditLogModel(Base):
     reason: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
-    __table_args__ = (
-        Index("ix_settings_audit_log_key_created", "key", "created_at"),
-    )
+    __table_args__ = (Index("ix_settings_audit_log_key_created", "key", "created_at"),)
 
 
 class CollectionSettingModel(Base):
@@ -70,6 +66,4 @@ class CollectionSettingModel(Base):
         server_default=func.now(), onupdate=func.now()
     )
 
-    __table_args__ = (
-        Index("ix_collection_settings_collection", "collection"),
-    )
+    __table_args__ = (Index("ix_collection_settings_collection", "collection"),)

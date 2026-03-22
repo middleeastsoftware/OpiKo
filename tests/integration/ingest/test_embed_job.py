@@ -47,9 +47,7 @@ def _mock_embedder(
         return_value=dims,
     )
     embedder.embed = AsyncMock(
-        side_effect=lambda texts: [
-            [0.1, 0.2, 0.3] for _ in texts
-        ],
+        side_effect=lambda texts: [[0.1, 0.2, 0.3] for _ in texts],
     )
     return embedder
 
@@ -66,10 +64,7 @@ async def test_embed_job_with_real_pg(
     doc = make_document()
     await doc_repo.create(doc)
 
-    chunks = [
-        make_chunk(doc.id, i, total_chunks=3)
-        for i in range(3)
-    ]
+    chunks = [make_chunk(doc.id, i, total_chunks=3) for i in range(3)]
     await chunk_repo.bulk_insert(chunks)
 
     embedder = _mock_embedder()

@@ -34,9 +34,7 @@ class ChromaVectorStore(BaseVectorStore):
             self._client = chromadb.HttpClient(host=host, port=port)
         elif persist_directory:
             # Local persistent mode
-            self._client = chromadb.PersistentClient(
-                path=persist_directory
-            )
+            self._client = chromadb.PersistentClient(path=persist_directory)
         else:
             # In-memory (ephemeral) mode
             self._client = chromadb.EphemeralClient()
@@ -55,9 +53,7 @@ class ChromaVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Chroma create_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Chroma create_collection failed: {exc}") from exc
 
     async def collection_exists(self, name: str) -> bool:
         try:
@@ -68,13 +64,9 @@ class ChromaVectorStore(BaseVectorStore):
 
             return await asyncio.to_thread(_exists)
         except Exception as exc:
-            raise StoreError(
-                f"Chroma collection_exists failed: {exc}"
-            ) from exc
+            raise StoreError(f"Chroma collection_exists failed: {exc}") from exc
 
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         try:
 
             def _upsert() -> None:
@@ -92,9 +84,7 @@ class ChromaVectorStore(BaseVectorStore):
                     }
                     for c in chunks
                 ]
-                collection.upsert(
-                    ids=ids, embeddings=embeddings, metadatas=metadatas
-                )
+                collection.upsert(ids=ids, embeddings=embeddings, metadatas=metadatas)
 
             await asyncio.to_thread(_upsert)
         except StoreError:
@@ -120,16 +110,10 @@ class ChromaVectorStore(BaseVectorStore):
                     conditions: list[dict[str, Any]] = []
                     if "document_ids" in filters:
                         conditions.append(
-                            {
-                                "document_id": {
-                                    "$in": filters["document_ids"]
-                                }
-                            }
+                            {"document_id": {"$in": filters["document_ids"]}}
                         )
                     if "collection" in filters:
-                        conditions.append(
-                            {"collection": filters["collection"]}
-                        )
+                        conditions.append({"collection": filters["collection"]})
                     if len(conditions) == 1:
                         where_filter = conditions[0]
                     elif len(conditions) > 1:
@@ -150,10 +134,7 @@ class ChromaVectorStore(BaseVectorStore):
                         # Chroma returns cosine *distance*; convert to similarity
                         distance = distances[i] if i < len(distances) else 0.0
                         score = 1.0 - distance
-                        if (
-                            score_threshold is not None
-                            and score < score_threshold
-                        ):
+                        if score_threshold is not None and score < score_threshold:
                             continue
                         meta = metadatas[i] if i < len(metadatas) else {}
                         hits.append(
@@ -172,9 +153,7 @@ class ChromaVectorStore(BaseVectorStore):
         except Exception as exc:
             raise StoreError(f"Chroma search failed: {exc}") from exc
 
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         try:
 
             def _delete() -> None:
@@ -185,9 +164,7 @@ class ChromaVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Chroma delete_by_ids failed: {exc}"
-            ) from exc
+            raise StoreError(f"Chroma delete_by_ids failed: {exc}") from exc
 
     async def delete_collection(self, name: str) -> None:
         try:
@@ -195,6 +172,4 @@ class ChromaVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Chroma delete_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Chroma delete_collection failed: {exc}") from exc

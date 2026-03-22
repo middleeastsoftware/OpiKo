@@ -82,9 +82,7 @@ CAREFUL_WARNINGS: dict[str, str] = {
     "evaluate_auto_poll_interval": (
         "Changes the polling frequency for auto-evaluation."
     ),
-    "evaluate_auto_sample_rate": (
-        "Changes the sampling rate for auto-evaluation."
-    ),
+    "evaluate_auto_sample_rate": ("Changes the sampling rate for auto-evaluation."),
     "enrichment_summary_provider": (
         "Future enrichments will use the new provider. "
         "Existing summaries were generated with the previous provider."

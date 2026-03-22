@@ -30,9 +30,7 @@ class PgSettingsOverrideRepo(PgRepoBase):
     async def get_all(self) -> list[SettingsOverrideRecord]:
         """Load all overrides from the database."""
         async with self._session_scope() as session:
-            result = await session.execute(
-                select(SettingsOverrideModel)
-            )
+            result = await session.execute(select(SettingsOverrideModel))
             rows = result.scalars().all()
             return [self._to_record(r) for r in rows]
 
@@ -40,9 +38,7 @@ class PgSettingsOverrideRepo(PgRepoBase):
         """Load a single override by key."""
         async with self._session_scope() as session:
             result = await session.execute(
-                select(SettingsOverrideModel).where(
-                    SettingsOverrideModel.key == key
-                )
+                select(SettingsOverrideModel).where(SettingsOverrideModel.key == key)
             )
             row = result.scalar_one_or_none()
             return self._to_record(row) if row else None
@@ -64,9 +60,7 @@ class PgSettingsOverrideRepo(PgRepoBase):
         async with self._session_scope() as session:
             # Read existing
             result = await session.execute(
-                select(SettingsOverrideModel).where(
-                    SettingsOverrideModel.key == key
-                )
+                select(SettingsOverrideModel).where(SettingsOverrideModel.key == key)
             )
             existing = result.scalar_one_or_none()
             old_value = self._unwrap(existing.value) if existing else None
@@ -117,9 +111,7 @@ class PgSettingsOverrideRepo(PgRepoBase):
         async with self._session_scope() as session:
             # Read existing for audit
             result = await session.execute(
-                select(SettingsOverrideModel).where(
-                    SettingsOverrideModel.key == key
-                )
+                select(SettingsOverrideModel).where(SettingsOverrideModel.key == key)
             )
             existing = result.scalar_one_or_none()
             if existing is None:
@@ -129,9 +121,7 @@ class PgSettingsOverrideRepo(PgRepoBase):
             category = existing.category
 
             await session.execute(
-                delete(SettingsOverrideModel).where(
-                    SettingsOverrideModel.key == key
-                )
+                delete(SettingsOverrideModel).where(SettingsOverrideModel.key == key)
             )
 
             # Audit log: new_value records deletion

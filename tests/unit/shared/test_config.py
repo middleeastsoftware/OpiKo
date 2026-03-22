@@ -14,7 +14,4 @@ class TestQdrantCollectionName:
         assert qdrant_collection_name("my model") == "opiko_my_model"
 
     def test_combined(self) -> None:
-        assert (
-            qdrant_collection_name("org/my model v2")
-            == "opiko_org_my_model_v2"
-        )
+        assert qdrant_collection_name("org/my model v2") == "opiko_org_my_model_v2"

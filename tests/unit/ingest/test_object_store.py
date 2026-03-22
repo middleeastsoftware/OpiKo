@@ -55,7 +55,8 @@ async def test_put_success(store: S3ObjectStore, mock_client: AsyncMock) -> None
 
 
 async def test_put_failure_raises_store_error(
-    store: S3ObjectStore, mock_client: AsyncMock,
+    store: S3ObjectStore,
+    mock_client: AsyncMock,
 ) -> None:
     mock_client.put_object.side_effect = RuntimeError("connection refused")
     with pytest.raises(StoreError, match="S3 put failed"):
@@ -70,12 +71,14 @@ async def test_get_success(store: S3ObjectStore, mock_client: AsyncMock) -> None
     result = await store.get("docs/test.pdf")
     assert result == b"file-content"
     mock_client.get_object.assert_awaited_once_with(
-        Bucket="test-bucket", Key="docs/test.pdf",
+        Bucket="test-bucket",
+        Key="docs/test.pdf",
     )
 
 
 async def test_get_failure_raises_store_error(
-    store: S3ObjectStore, mock_client: AsyncMock,
+    store: S3ObjectStore,
+    mock_client: AsyncMock,
 ) -> None:
     mock_client.get_object.side_effect = RuntimeError("not found")
     with pytest.raises(StoreError, match="S3 get failed"):
@@ -85,12 +88,14 @@ async def test_get_failure_raises_store_error(
 async def test_delete_success(store: S3ObjectStore, mock_client: AsyncMock) -> None:
     await store.delete("docs/test.pdf")
     mock_client.delete_object.assert_awaited_once_with(
-        Bucket="test-bucket", Key="docs/test.pdf",
+        Bucket="test-bucket",
+        Key="docs/test.pdf",
     )
 
 
 async def test_delete_failure_raises_store_error(
-    store: S3ObjectStore, mock_client: AsyncMock,
+    store: S3ObjectStore,
+    mock_client: AsyncMock,
 ) -> None:
     mock_client.delete_object.side_effect = RuntimeError("access denied")
     with pytest.raises(StoreError, match="S3 delete failed"):
@@ -101,7 +106,8 @@ async def test_exists_true(store: S3ObjectStore, mock_client: AsyncMock) -> None
     result = await store.exists("docs/test.pdf")
     assert result is True
     mock_client.head_object.assert_awaited_once_with(
-        Bucket="test-bucket", Key="docs/test.pdf",
+        Bucket="test-bucket",
+        Key="docs/test.pdf",
     )
 
 
@@ -112,7 +118,8 @@ async def test_exists_false(store: S3ObjectStore, mock_client: AsyncMock) -> Non
 
 
 async def test_health_check_success(
-    store: S3ObjectStore, mock_client: AsyncMock,
+    store: S3ObjectStore,
+    mock_client: AsyncMock,
 ) -> None:
     result = await store.health_check()
     assert result is True
@@ -120,7 +127,8 @@ async def test_health_check_success(
 
 
 async def test_health_check_failure(
-    store: S3ObjectStore, mock_client: AsyncMock,
+    store: S3ObjectStore,
+    mock_client: AsyncMock,
 ) -> None:
     mock_client.head_bucket.side_effect = RuntimeError("unreachable")
     with pytest.raises(StoreError, match="S3 health check failed"):

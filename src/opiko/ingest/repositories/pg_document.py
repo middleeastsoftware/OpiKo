@@ -91,9 +91,7 @@ class PgDocumentRepo(PgRepoBase):
         self, source: str, *, session: AsyncSession | None = None
     ) -> Document | None:
         async with self._session_scope(session) as s:
-            stmt = select(DocumentModel).where(
-                DocumentModel.source == source
-            )
+            stmt = select(DocumentModel).where(DocumentModel.source == source)
             result = await s.scalar(stmt)
             return self._to_domain(result) if result else None
 
@@ -107,9 +105,7 @@ class PgDocumentRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> list[Document]:
         async with self._session_scope(session) as s:
-            stmt = select(DocumentModel).order_by(
-                DocumentModel.created_at.desc()
-            )
+            stmt = select(DocumentModel).order_by(DocumentModel.created_at.desc())
             if status is not None:
                 stmt = stmt.where(DocumentModel.status == status)
             if collection is not None:
@@ -207,8 +203,8 @@ class PgDocumentRepo(PgRepoBase):
         if not ids:
             return {}
         async with self._session_scope(session) as s:
-            stmt = select(
-                DocumentModel.id, DocumentModel.collection
-            ).where(DocumentModel.id.in_(ids))
+            stmt = select(DocumentModel.id, DocumentModel.collection).where(
+                DocumentModel.id.in_(ids)
+            )
             rows = await s.execute(stmt)
             return {row.id: row.collection for row in rows}

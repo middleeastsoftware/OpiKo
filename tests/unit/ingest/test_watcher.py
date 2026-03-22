@@ -96,7 +96,8 @@ class TestFileWatcher:
 
     @pytest.mark.asyncio
     async def test_handle_deleted_unknown_file(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         doc_repo = AsyncMock()
         doc_repo.get_by_source = AsyncMock(return_value=None)
@@ -149,18 +150,21 @@ class TestFileWatcher:
         pipeline.run.assert_awaited_once()
 
     def test_should_process_respects_registry(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         registry = MagicMock()
         registry.supports = MagicMock(return_value=False)
 
         watcher = _make_watcher(
-            str(tmp_path), registry=registry,
+            str(tmp_path),
+            registry=registry,
         )
         assert not watcher._should_process("file.xyz")
 
     def test_should_process_debounce(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         settings = OpiKoSettings(
             pg_password="test",
@@ -182,7 +186,8 @@ class TestFileWatcher:
 
     @pytest.mark.asyncio
     async def test_stop_sets_shutdown_event(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         watcher = _make_watcher(str(tmp_path))
         assert not watcher._shutdown_event.is_set()
@@ -191,7 +196,8 @@ class TestFileWatcher:
 
     @pytest.mark.asyncio
     async def test_concurrent_processing_prevention(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         pipeline = AsyncMock()
         pipeline.run = AsyncMock(

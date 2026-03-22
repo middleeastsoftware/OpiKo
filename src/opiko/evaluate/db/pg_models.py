@@ -17,7 +17,8 @@ class EvalLogModel(Base):
     __tablename__ = "eval_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(
-        primary_key=True, default=uuid.uuid4,
+        primary_key=True,
+        default=uuid.uuid4,
     )
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
     answer: Mapped[str] = mapped_column(Text, nullable=False)
@@ -31,10 +32,12 @@ class EvalLogModel(Base):
     citation_accuracy: Mapped[float] = mapped_column(Float, nullable=False)
     overall_score: Mapped[float] = mapped_column(Float, nullable=False)
     metrics_detail: Mapped[dict[str, Any] | None] = mapped_column(
-        JSONB, default=None,
+        JSONB,
+        default=None,
     )
     feedback_target: Mapped[str | None] = mapped_column(
-        String(50), default=None,
+        String(50),
+        default=None,
     )
     feedback_reason: Mapped[str | None] = mapped_column(Text, default=None)
     needs_retry: Mapped[bool] = mapped_column(default=False)
@@ -42,7 +45,9 @@ class EvalLogModel(Base):
     ground_truth: Mapped[str | None] = mapped_column(Text, default=None)
     latency_ms: Mapped[float | None] = mapped_column(Float, default=None)
     metadata_: Mapped[dict[str, Any] | None] = mapped_column(
-        "metadata", JSONB, default=None,
+        "metadata",
+        JSONB,
+        default=None,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -80,7 +80,8 @@ class EnrichJob:
             span.set_attribute("batch.size", len(chunks))
 
             await self._chunk_repo.update_enrichment_status(
-                ids, EnrichmentStatus.processing,
+                ids,
+                EnrichmentStatus.processing,
             )
 
             try:
@@ -101,18 +102,21 @@ class EnrichJob:
                 await self._enrichment_repo.bulk_upsert(mongo_docs)
 
                 await self._chunk_repo.update_enrichment_status(
-                    ids, EnrichmentStatus.completed,
+                    ids,
+                    EnrichmentStatus.completed,
                 )
                 return len(chunks)
 
             except Exception:
                 await self._chunk_repo.update_enrichment_status(
-                    ids, EnrichmentStatus.failed,
+                    ids,
+                    EnrichmentStatus.failed,
                 )
                 raise
 
     async def _run_all_enrichers(
-        self, chunks: list[Chunk],
+        self,
+        chunks: list[Chunk],
     ) -> dict[Any, EnrichmentResult]:
         """Run each enricher independently, merge results per chunk."""
         merged: dict[Any, EnrichmentResult] = {}
@@ -120,7 +124,8 @@ class EnrichJob:
         for enricher in self._enrichers:
             try:
                 results = await self._enrich_with_retry(
-                    enricher, chunks,
+                    enricher,
+                    chunks,
                 )
                 for result in results:
                     existing = merged.get(result.chunk_id)
@@ -128,7 +133,8 @@ class EnrichJob:
                         merged[result.chunk_id] = result
                     else:
                         merged[result.chunk_id] = _merge_results(
-                            existing, result,
+                            existing,
+                            result,
                         )
             except Exception:
                 logger.warning(
@@ -143,7 +149,8 @@ class EnrichJob:
         stop=stop_after_attempt(3),
         wait=wait_exponential_jitter(initial=1, max=10),
         before_sleep=before_sleep_log(
-            _retry_logger, logging.WARNING,
+            _retry_logger,
+            logging.WARNING,
         ),
         reraise=True,
     )
@@ -157,7 +164,8 @@ class EnrichJob:
 
 
 def _merge_results(
-    a: EnrichmentResult, b: EnrichmentResult,
+    a: EnrichmentResult,
+    b: EnrichmentResult,
 ) -> EnrichmentResult:
     """Merge two EnrichmentResult for the same chunk."""
     return EnrichmentResult(

@@ -166,9 +166,7 @@ class PgJobRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> builtins.list[IngestJob]:
         async with self._session_scope(session) as s:
-            stmt = select(IngestJobModel).order_by(
-                IngestJobModel.started_at.desc()
-            )
+            stmt = select(IngestJobModel).order_by(IngestJobModel.started_at.desc())
             if collection is not None:
                 stmt = stmt.where(IngestJobModel.collection == collection)
             stmt = stmt.limit(limit).offset(offset)
@@ -228,9 +226,7 @@ class PgJobRepo(PgRepoBase):
                 update(IngestJobModel)
                 .where(
                     IngestJobModel.id == job_id,
-                    IngestJobModel.status.in_(
-                        [JobStatus.queued, JobStatus.running]
-                    ),
+                    IngestJobModel.status.in_([JobStatus.queued, JobStatus.running]),
                 )
                 .values(
                     status=JobStatus.cancelled,

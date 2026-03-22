@@ -88,9 +88,7 @@ class ResultHydrator:
 
         return results
 
-    async def _fetch_pg(
-        self, chunk_ids: list[uuid.UUID]
-    ) -> list[dict[str, Any]]:
+    async def _fetch_pg(self, chunk_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
         with tracer.start_as_current_span("retrieve.hydrate.pg_fetch") as span:
             span.set_attribute("chunk_count", len(chunk_ids))
             return await self._chunk_repo.get_by_ids_with_documents(chunk_ids)

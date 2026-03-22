@@ -95,9 +95,7 @@ async def test_list_jobs(repo: PgJobRepo) -> None:
     assert len(jobs) >= 2
 
 
-async def test_record_error(
-    repo: PgJobRepo, doc_repo: PgDocumentRepo
-) -> None:
+async def test_record_error(repo: PgJobRepo, doc_repo: PgDocumentRepo) -> None:
     job = _make_job()
     await repo.create(job)
 
@@ -112,9 +110,7 @@ async def test_record_error(
     assert errors[0].document_id == doc.id
 
 
-async def test_get_failed_doc_ids(
-    repo: PgJobRepo, doc_repo: PgDocumentRepo
-) -> None:
+async def test_get_failed_doc_ids(repo: PgJobRepo, doc_repo: PgDocumentRepo) -> None:
     job = _make_job()
     await repo.create(job)
 

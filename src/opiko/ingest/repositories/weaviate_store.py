@@ -30,12 +30,12 @@ class WeaviateVectorStore(BaseVectorStore):
     ) -> None:
         import weaviate
 
-        auth = (
-            weaviate.auth.AuthApiKey(api_key) if api_key else None
-        )
+        auth = weaviate.auth.AuthApiKey(api_key) if api_key else None
         self._client = weaviate.connect_to_custom(
             http_host=url.replace("http://", "").replace("https://", "").split(":")[0],
-            http_port=int(url.rsplit(":", 1)[-1]) if ":" in url.rsplit("/", 1)[-1] else 8080,
+            http_port=int(url.rsplit(":", 1)[-1])
+            if ":" in url.rsplit("/", 1)[-1]
+            else 8080,
             http_secure=url.startswith("https"),
             grpc_host=url.replace("http://", "").replace("https://", "").split(":")[0],
             grpc_port=50051,
@@ -90,24 +90,16 @@ class WeaviateVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Weaviate create_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Weaviate create_collection failed: {exc}") from exc
 
     async def collection_exists(self, name: str) -> bool:
         try:
             class_name = _collection_class_name(name)
-            return await asyncio.to_thread(
-                self._client.collections.exists, class_name
-            )
+            return await asyncio.to_thread(self._client.collections.exists, class_name)
         except Exception as exc:
-            raise StoreError(
-                f"Weaviate collection_exists failed: {exc}"
-            ) from exc
+            raise StoreError(f"Weaviate collection_exists failed: {exc}") from exc
 
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         try:
             class_name = _collection_class_name(collection_name)
 
@@ -180,7 +172,11 @@ class WeaviateVectorStore(BaseVectorStore):
                 hits: list[dict[str, Any]] = []
                 for obj in response.objects:
                     # Weaviate returns distance; convert to similarity score
-                    distance = obj.metadata.distance if obj.metadata.distance is not None else 0.0
+                    distance = (
+                        obj.metadata.distance
+                        if obj.metadata.distance is not None
+                        else 0.0
+                    )
                     score = 1.0 - distance
                     if score_threshold is not None and score < score_threshold:
                         continue
@@ -201,9 +197,7 @@ class WeaviateVectorStore(BaseVectorStore):
         except Exception as exc:
             raise StoreError(f"Weaviate search failed: {exc}") from exc
 
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         try:
             class_name = _collection_class_name(collection_name)
 
@@ -216,19 +210,13 @@ class WeaviateVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Weaviate delete_by_ids failed: {exc}"
-            ) from exc
+            raise StoreError(f"Weaviate delete_by_ids failed: {exc}") from exc
 
     async def delete_collection(self, name: str) -> None:
         try:
             class_name = _collection_class_name(name)
-            await asyncio.to_thread(
-                self._client.collections.delete, class_name
-            )
+            await asyncio.to_thread(self._client.collections.delete, class_name)
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"Weaviate delete_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"Weaviate delete_collection failed: {exc}") from exc

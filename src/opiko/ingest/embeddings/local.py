@@ -22,10 +22,7 @@ class LocalEmbedder(BaseEmbedder):
                 SentenceTransformer,
             )
         except ImportError as exc:
-            msg = (
-                "Install local embedding support: "
-                "uv add sentence-transformers"
-            )
+            msg = "Install local embedding support: uv add sentence-transformers"
             raise ImportError(msg) from exc
 
         self._st: Any = SentenceTransformer(model)
@@ -41,11 +38,13 @@ class LocalEmbedder(BaseEmbedder):
         return self._dims
 
     async def embed(
-        self, texts: list[str],
+        self,
+        texts: list[str],
     ) -> list[list[float]]:
         try:
             embeddings = await asyncio.to_thread(
-                self._st.encode, texts,
+                self._st.encode,
+                texts,
             )
             return [list(map(float, vec)) for vec in embeddings]
         except EmbedderError:

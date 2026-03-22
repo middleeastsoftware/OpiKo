@@ -161,7 +161,8 @@ class TestDiscoverSources:
 class TestIngestPipeline:
     @pytest.mark.asyncio
     async def test_successful_ingest(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         f = tmp_path / "test.md"
         f.write_text("content")
@@ -202,7 +203,8 @@ class TestIngestPipeline:
 
     @pytest.mark.asyncio
     async def test_dedup_skips_existing(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         f = tmp_path / "test.md"
         f.write_text("content")
@@ -234,7 +236,8 @@ class TestIngestPipeline:
 
     @pytest.mark.asyncio
     async def test_error_continues_pipeline(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         good = tmp_path / "good.md"
         good.write_text("content")
@@ -286,7 +289,8 @@ class TestIngestPipeline:
 
     @pytest.mark.asyncio
     async def test_job_status_partial(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         good = tmp_path / "good.md"
         good.write_text("ok")
@@ -350,7 +354,8 @@ class TestIngestPipeline:
 class TestProfileChunking:
     @pytest.mark.asyncio
     async def test_profile_chunking_config_used(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         """When a profile is provided, its chunking config is used."""
         f = tmp_path / "test.md"
@@ -409,7 +414,8 @@ class TestProfileChunking:
 
     @pytest.mark.asyncio
     async def test_no_profile_uses_default_chunker(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         """Without a profile, the default chunker is used."""
         f = tmp_path / "test.md"
@@ -465,15 +471,15 @@ class TestSourceTypeDetection:
 
     def test_auto_detect_s3(self) -> None:
         assert (
-            IngestPipeline._detect_source_type("s3://bucket/key.pdf")
-            == SourceType.s3
+            IngestPipeline._detect_source_type("s3://bucket/key.pdf") == SourceType.s3
         )
 
 
 class TestUploadMetadata:
     @pytest.mark.asyncio
     async def test_upload_metadata_propagated(
-        self, tmp_path: Path,
+        self,
+        tmp_path: Path,
     ) -> None:
         f = tmp_path / "test.pdf"
         f.write_text("content")

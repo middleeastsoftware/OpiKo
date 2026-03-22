@@ -63,9 +63,7 @@ class _LinkAwareParser(HTMLParser):
             elif tag == "tr" and self._in_table:
                 self._table_row = []
 
-        if tag == "br":
-            self._write("\n")
-        elif tag in ("p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li"):
+        if tag == "br" or tag in ("p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li"):
             self._write("\n")
 
     def handle_endtag(self, tag: str) -> None:
@@ -178,7 +176,7 @@ class WhitespaceNormalizer(BaseCleaner):
                 result = re.sub(r"[^\S\n]+", " ", result)
 
                 if self._collapse_newlines:
-                    # Three or more newlines (possibly separated by whitespace) -> double newline
+                    # 3+ newlines -> double newline
                     result = re.sub(r"(\s*\n\s*){3,}", "\n\n", result)
 
                 if self._trim:

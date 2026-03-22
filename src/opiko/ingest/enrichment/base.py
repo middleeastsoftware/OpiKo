@@ -12,7 +12,8 @@ class BaseEnricher(abc.ABC):
 
     @abc.abstractmethod
     async def enrich(
-        self, chunks: list[Chunk],
+        self,
+        chunks: list[Chunk],
     ) -> list[EnrichmentResult]:
         """Enrich a batch of chunks.
 

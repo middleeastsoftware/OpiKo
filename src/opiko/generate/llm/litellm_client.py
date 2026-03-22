@@ -99,6 +99,7 @@ class LiteLLMClient(BaseLLMClient):
             raise ValueError(msg) from exc
 
     async def complete_messages(
-        self, messages: list[dict[str, str]],
+        self,
+        messages: list[dict[str, str]],
     ) -> str:
         return await self._call(messages)

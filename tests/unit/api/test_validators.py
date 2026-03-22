@@ -33,7 +33,9 @@ class TestOpenAI:
         mock_client.embeddings.create = AsyncMock(return_value=MagicMock())
         with patch("openai.AsyncOpenAI", return_value=mock_client):
             result = await validator.validate(
-                "openai", "sk-key", _make_resolver(),
+                "openai",
+                "sk-key",
+                _make_resolver(),
             )
         assert result.success is True
         assert result.provider == "openai"
@@ -47,7 +49,9 @@ class TestOpenAI:
         )
         with patch("openai.AsyncOpenAI", return_value=mock_client):
             result = await validator.validate(
-                "openai", "sk-bad", _make_resolver(),
+                "openai",
+                "sk-bad",
+                _make_resolver(),
             )
         assert result.success is False
         assert "Incorrect API key" in result.error
@@ -60,7 +64,9 @@ class TestCohere:
         mock_client.embed = AsyncMock(return_value=MagicMock())
         with patch("cohere.AsyncClientV2", return_value=mock_client):
             result = await validator.validate(
-                "cohere", "co-key", _make_resolver(cohere_api_key="co-key"),
+                "cohere",
+                "co-key",
+                _make_resolver(cohere_api_key="co-key"),
             )
         assert result.success is True
         assert result.provider == "cohere"
@@ -77,7 +83,9 @@ class TestLocal:
         mock_module.SentenceTransformer = mock_st_class
         with patch.dict("sys.modules", {"sentence_transformers": mock_module}):
             result = await validator.validate(
-                "local", None, _make_resolver(),
+                "local",
+                None,
+                _make_resolver(),
             )
         assert result.success is True
         assert result.provider == "local"
@@ -86,7 +94,9 @@ class TestLocal:
     async def test_local_import_error(self, validator) -> None:
         with patch.dict("sys.modules", {"sentence_transformers": None}):
             result = await validator.validate(
-                "local", None, _make_resolver(),
+                "local",
+                None,
+                _make_resolver(),
             )
         assert result.success is False
         assert result.error is not None
@@ -111,7 +121,9 @@ class TestUnsupported:
     @pytest.mark.asyncio
     async def test_unsupported_provider(self, validator) -> None:
         result = await validator.validate(
-            "unknown", None, _make_resolver(),
+            "unknown",
+            None,
+            _make_resolver(),
         )
         assert result.success is False
         assert "Unsupported" in result.error

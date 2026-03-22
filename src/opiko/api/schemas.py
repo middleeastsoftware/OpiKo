@@ -110,7 +110,7 @@ class CleaningOverride(BaseModel):
     )
     collapse_newlines: bool | None = Field(
         None,
-        description="Collapse 3+ newlines into double newline (whitespace_normalizer only).",
+        description="Collapse 3+ newlines into double newline.",
     )
     trim: bool | None = Field(
         None,
@@ -134,7 +134,14 @@ class ChunkingOverride(BaseModel):
     strategy: str | None = Field(
         None,
         description="Chunking strategy.",
-        examples=["recursive", "semantic", "fixed", "sentence", "paragraph", "markdown"],
+        examples=[
+            "recursive",
+            "semantic",
+            "fixed",
+            "sentence",
+            "paragraph",
+            "markdown",
+        ],
     )
     chunk_size: int | None = Field(
         None,
@@ -231,7 +238,7 @@ class IngestContentRequest(BaseModel):
     )
     filename: str | None = Field(
         None,
-        description="Optional filename hint (used to determine file extension for parsing).",
+        description="Optional filename hint for file extension detection.",
         examples=["notes.md", "report.txt"],
     )
     profile: str | None = Field(
@@ -760,9 +767,7 @@ class SettingOverrideInfo(BaseModel):
     updated_at: datetime | None = Field(
         None, description="Last override update time (if from database)."
     )
-    updated_by: str | None = Field(
-        None, description="Who last set the override."
-    )
+    updated_by: str | None = Field(None, description="Who last set the override.")
 
 
 class SettingsOverridesResponse(BaseModel):
@@ -796,12 +801,8 @@ class SettingWriteRequest(BaseModel):
 class SettingImpactAnalysis(BaseModel):
     """Impact analysis for a protected setting change."""
 
-    affected_documents: int = Field(
-        ge=0, description="Number of documents affected."
-    )
-    affected_chunks: int = Field(
-        ge=0, description="Number of chunks affected."
-    )
+    affected_documents: int = Field(ge=0, description="Number of documents affected.")
+    affected_chunks: int = Field(ge=0, description="Number of chunks affected.")
     description: str = Field(description="Human-readable impact description.")
     requires_reprocessing: bool = Field(
         description="Whether existing data needs reprocessing."
@@ -918,7 +919,9 @@ class WatchResponse(BaseModel):
     path: str = Field(description="Directory path being watched.")
     collection: str = Field(description="Logical collection for ingested changes.")
     status: str = Field(description="Watcher status: running or stopped.")
-    created_at: str = Field(description="ISO-8601 timestamp when the watcher was created.")
+    created_at: str = Field(
+        description="ISO-8601 timestamp when the watcher was created."
+    )
 
 
 # ---------------------------------------------------------------------------

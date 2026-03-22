@@ -20,9 +20,7 @@ class SearchLogModel(Base):
 
     __tablename__ = "search_logs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        SAUuid, primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     query_id: Mapped[uuid.UUID] = mapped_column(SAUuid, nullable=False)
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
     strategy: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -30,9 +28,7 @@ class SearchLogModel(Base):
     top_k: Mapped[int] = mapped_column(Integer, nullable=False)
     score_threshold: Mapped[float] = mapped_column(Float, nullable=False)
     results_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    result_chunk_ids: Mapped[list[uuid.UUID] | None] = mapped_column(
-        ARRAY(SAUuid)
-    )
+    result_chunk_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(SAUuid))
     result_scores: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
     latency_ms: Mapped[float | None] = mapped_column(Float)
     filters_applied: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

@@ -30,7 +30,8 @@ class CohereEmbedder(BaseEmbedder):
         return self._dims
 
     async def embed(
-        self, texts: list[str],
+        self,
+        texts: list[str],
     ) -> list[list[float]]:
         try:
             resp = await self._client.embed(
@@ -40,7 +41,8 @@ class CohereEmbedder(BaseEmbedder):
                 embedding_types=["float"],
             )
             return [
-                list(e) for e in resp.embeddings.float_  # type: ignore[union-attr]
+                list(e)
+                for e in resp.embeddings.float_  # type: ignore[union-attr]
             ]
         except EmbedderError:
             raise

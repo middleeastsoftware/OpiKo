@@ -58,9 +58,7 @@ class PgSearchLogRepo(PgRepoBase):
         session: AsyncSession | None = None,
     ) -> SearchLogModel | None:
         async with self._session_scope(session) as s:
-            stmt = select(SearchLogModel).where(
-                SearchLogModel.query_id == query_id
-            )
+            stmt = select(SearchLogModel).where(SearchLogModel.query_id == query_id)
             result = await s.scalar(stmt)
             if result is None:
                 return None

@@ -10,7 +10,8 @@ class BaseEmbedder(abc.ABC):
 
     @abc.abstractmethod
     async def embed(
-        self, texts: list[str],
+        self,
+        texts: list[str],
     ) -> list[list[float]]:
         """Embed a batch of texts into vector representations.
 

@@ -87,9 +87,7 @@ class PgEvalLogRepo(PgRepoBase):
                 avg_hallucination=sum(r.hallucination for r in rows) / n,
                 avg_citation_accuracy=sum(r.citation_accuracy for r in rows) / n,
                 avg_overall_score=sum(r.overall_score for r in rows) / n,
-                below_threshold_count=sum(
-                    1 for r in rows if r.needs_retry
-                ),
+                below_threshold_count=sum(1 for r in rows if r.needs_retry),
             )
 
     async def get_feedback_actions(

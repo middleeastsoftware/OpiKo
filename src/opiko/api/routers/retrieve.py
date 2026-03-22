@@ -80,7 +80,9 @@ async def search(
                     SearchResultItem(
                         chunk_id=rc.chunk_id,
                         document_id=rc.document_id,
-                        score=rc.rerank_score if rc.rerank_score is not None else rc.original_score,
+                        score=rc.rerank_score
+                        if rc.rerank_score is not None
+                        else rc.original_score,
                         content=rc.content,
                         chunk_index=rc.chunk_index,
                         section_title=rc.section_title,

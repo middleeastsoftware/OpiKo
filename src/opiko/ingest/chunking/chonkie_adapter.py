@@ -84,7 +84,9 @@ class ChonkieChunker(BaseChunker):
                         content=rc.text,
                         chunk_index=i,
                         total_chunks=total,
-                        content_hash=hashlib.sha256(rc.text.encode("utf-8")).hexdigest(),
+                        content_hash=hashlib.sha256(
+                            rc.text.encode("utf-8")
+                        ).hexdigest(),
                         created_at=now,
                     )
                     for i, rc in enumerate(raw_chunks)

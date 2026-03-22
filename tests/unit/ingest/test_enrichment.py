@@ -47,7 +47,9 @@ class TestGetEnrichers:
         settings = _make_settings()
         resolver = _make_resolver(openai_api_key="sk-test")
         enrichers = await get_enrichers(
-            settings, enrich_type="summary", resolver=resolver,
+            settings,
+            enrich_type="summary",
+            resolver=resolver,
         )
         assert len(enrichers) == 1
         assert enrichers[0].enrichment_type == "summary"
@@ -62,7 +64,9 @@ class TestGetEnrichers:
             keywords_enabled=False,
         )
         enrichers = await get_enrichers(
-            settings, enrich_config=config, resolver=resolver,
+            settings,
+            enrich_config=config,
+            resolver=resolver,
         )
         assert len(enrichers) == 1
         assert enrichers[0].enrichment_type == "summary"
@@ -75,7 +79,9 @@ class TestGetEnrichers:
         resolver = _make_resolver(openai_api_key="sk-test")
         with pytest.raises(EnricherError, match="Unknown"):
             await get_enrichers(
-                settings, enrich_type="summary", resolver=resolver,
+                settings,
+                enrich_type="summary",
+                resolver=resolver,
             )
 
     @pytest.mark.asyncio
@@ -83,10 +89,13 @@ class TestGetEnrichers:
         settings = _make_settings(openai_api_key=None)
         resolver = _make_resolver(openai_api_key=None)
         with pytest.raises(
-            EnricherError, match="API key required",
+            EnricherError,
+            match="API key required",
         ):
             await get_enrichers(
-                settings, enrich_type="summary", resolver=resolver,
+                settings,
+                enrich_type="summary",
+                resolver=resolver,
             )
 
     @pytest.mark.asyncio
@@ -100,7 +109,9 @@ class TestGetEnrichers:
             anthropic_api_key="sk-ant-test",
         )
         enrichers = await get_enrichers(
-            settings, enrich_type="summary", resolver=resolver,
+            settings,
+            enrich_type="summary",
+            resolver=resolver,
         )
         assert len(enrichers) == 1
         assert enrichers[0].enrichment_type == "summary"
@@ -112,7 +123,9 @@ class TestGetEnrichers:
         )
         resolver = _make_resolver(openai_api_key="sk-test")
         enrichers = await get_enrichers(
-            settings, enrich_type="entities", resolver=resolver,
+            settings,
+            enrich_type="entities",
+            resolver=resolver,
         )
         assert len(enrichers) == 1
         assert enrichers[0].enrichment_type == "entities"

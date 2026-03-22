@@ -22,7 +22,7 @@ class PgVectorStore(BaseVectorStore):
         self._dsn = dsn
         self._pool: Any | None = None
 
-    async def _get_pool(self):  # noqa: ANN202
+    async def _get_pool(self):
         """Lazily initialise and return the asyncpg connection pool."""
         if self._pool is None:
             import asyncpg
@@ -77,9 +77,7 @@ class PgVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"pgvector create_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"pgvector create_collection failed: {exc}") from exc
 
     async def collection_exists(self, name: str) -> bool:
         try:
@@ -97,13 +95,9 @@ class PgVectorStore(BaseVectorStore):
                 )
                 return bool(row)
         except Exception as exc:
-            raise StoreError(
-                f"pgvector collection_exists failed: {exc}"
-            ) from exc
+            raise StoreError(f"pgvector collection_exists failed: {exc}") from exc
 
-    async def upsert(
-        self, chunks: list[EmbeddedChunk], collection_name: str
-    ) -> None:
+    async def upsert(self, chunks: list[EmbeddedChunk], collection_name: str) -> None:
         try:
             pool = await self._get_pool()
             table = self._table_name(collection_name)
@@ -156,12 +150,9 @@ class PgVectorStore(BaseVectorStore):
             if filters:
                 if "document_ids" in filters:
                     placeholders = ", ".join(
-                        f"${param_idx + i}"
-                        for i in range(len(filters["document_ids"]))
+                        f"${param_idx + i}" for i in range(len(filters["document_ids"]))
                     )
-                    conditions.append(
-                        f"document_id::text IN ({placeholders})"
-                    )
+                    conditions.append(f"document_id::text IN ({placeholders})")
                     params.extend(filters["document_ids"])
                     param_idx += len(filters["document_ids"])
                 if "collection" in filters:
@@ -169,9 +160,7 @@ class PgVectorStore(BaseVectorStore):
                     params.append(filters["collection"])
                     param_idx += 1
 
-            where_clause = (
-                "WHERE " + " AND ".join(conditions) if conditions else ""
-            )
+            where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
 
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
@@ -213,9 +202,7 @@ class PgVectorStore(BaseVectorStore):
         except Exception as exc:
             raise StoreError(f"pgvector search failed: {exc}") from exc
 
-    async def delete_by_ids(
-        self, ids: list[uuid.UUID], collection_name: str
-    ) -> None:
+    async def delete_by_ids(self, ids: list[uuid.UUID], collection_name: str) -> None:
         try:
             pool = await self._get_pool()
             table = self._table_name(collection_name)
@@ -228,9 +215,7 @@ class PgVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"pgvector delete_by_ids failed: {exc}"
-            ) from exc
+            raise StoreError(f"pgvector delete_by_ids failed: {exc}") from exc
 
     async def delete_collection(self, name: str) -> None:
         try:
@@ -241,6 +226,4 @@ class PgVectorStore(BaseVectorStore):
         except StoreError:
             raise
         except Exception as exc:
-            raise StoreError(
-                f"pgvector delete_collection failed: {exc}"
-            ) from exc
+            raise StoreError(f"pgvector delete_collection failed: {exc}") from exc

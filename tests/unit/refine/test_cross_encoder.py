@@ -28,10 +28,7 @@ class TestCrossEncoderReranker:
     async def test_output_length_equals_input(self) -> None:
         from opiko.refine.rerankers.cross_encoder import CrossEncoderReranker
 
-        chunks = [
-            make_enriched_result(content=f"document {i}")
-            for i in range(5)
-        ]
+        chunks = [make_enriched_result(content=f"document {i}") for i in range(5)]
 
         reranker = CrossEncoderReranker()
         result = await reranker.rerank("test query", chunks)
