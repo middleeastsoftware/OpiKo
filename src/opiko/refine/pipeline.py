@@ -170,6 +170,9 @@ class RefinePipeline:
                         resolver=self._resolver,
                         **({"model": stage.model} if stage.model else {}),
                     )
+                    if reranker is None:
+                        # No credentials for this reranker — skip stage
+                        continue
                     scored_pairs = await reranker.rerank(query_text, working)
                     working = [
                         chunk

@@ -18,7 +18,7 @@ async def get_reranker(
     settings: OpiKoSettings,
     resolver: CredentialResolver | None = None,
     **kwargs: object,
-) -> BaseReranker:
+) -> BaseReranker | None:
     """Create a reranker for the given provider.
 
     Args:
@@ -50,6 +50,16 @@ async def get_reranker(
             )
         else:
             api_key = str(kwargs.get("api_key") or settings.cohere_api_key or "")
+
+        # Skip reranker if no API key is configured
+        if not api_key:
+            import logging
+            logging.getLogger("opiko.refine.rerankers.factory").warning(
+                "Cohere reranker skipped: no API key configured. "
+                "Set COHERE_API_KEY or configure a rerank credential."
+            )
+            return None  # type: ignore[return-value]
+
         model = str(
             kwargs.get("model") or settings.refine_rerank_model or "rerank-v3.5"
         )
