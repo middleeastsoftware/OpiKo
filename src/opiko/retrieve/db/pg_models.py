@@ -34,9 +34,14 @@ class SearchLogModel(Base):
     filters_applied: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        SAUuid, nullable=True, default=None
+    )
+
     __table_args__ = (
         Index("ix_search_logs_created_at", "created_at"),
         Index("ix_search_logs_query_id", "query_id"),
+        Index("ix_search_logs_session_id", "session_id"),
     )
 
 

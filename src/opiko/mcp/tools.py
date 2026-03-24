@@ -82,18 +82,22 @@ async def _search_impl(
     top_k: int = 5,
     collection: str | None = None,
     score_threshold: float | None = None,
+    session_id: str | None = None,
+    rewritten_query: str | None = None,
 ) -> dict[str, Any]:
     """Execute a search query and return serialized results."""
     from opiko.retrieve.models import SearchQuery
 
+    sid = uuid.UUID(session_id) if session_id else None
     q = SearchQuery(
         text=query,
         top_k=top_k,
         collection=collection,
         score_threshold=score_threshold,
+        session_id=sid,
     )
     response = await engine.search(q)
-    return {
+    result: dict[str, Any] = {
         "query_id": str(response.query_id),
         "total_results": response.total_results,
         "latency_ms": round(response.latency_ms, 1),
@@ -111,6 +115,11 @@ async def _search_impl(
             for r in response.results
         ],
     }
+    if session_id:
+        result["session_id"] = session_id
+    if rewritten_query:
+        result["rewritten_query"] = rewritten_query
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -125,15 +134,82 @@ async def search(
     top_k: int = 5,
     collection: str | None = None,
     score_threshold: float | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Search documents using natural language.
 
     Returns ranked results with content, relevance scores, source info,
     and any available enrichments (summaries, entities, keywords).
+
+    Pass a session_id (from session_create) to enable context-aware search
+    that uses conversation history for query understanding.
     """
     conn, settings, sr, resolver = _ctx_parts(ctx)
     engine = await _build_search_engine(conn, settings, sr, resolver)
-    return await _search_impl(query, engine, top_k, collection, score_threshold)
+    effective = sr if sr is not None else settings
+
+    rewritten_query: str | None = None
+    search_text = query
+
+    # Session-aware contextual rewriting
+    if session_id and effective.session_enabled:
+        try:
+            from opiko.generate import get_llm_client
+            from opiko.pre_retrieve.contextual_rewriter import ContextualRewriter
+
+            svc = _build_session_service(conn)
+            context_turns = await svc.get_context_turns(
+                uuid.UUID(session_id),
+                n_turns=effective.session_context_turns,
+            )
+
+            if context_turns:
+                model = effective.session_context_model or effective.pre_retrieve_model
+                client = await get_llm_client(model, settings, resolver=resolver)
+                rewriter = ContextualRewriter(client, context_turns)
+                transform_results = await rewriter.transform(query)
+                first = transform_results[0] if transform_results else None
+                if first and first.strategy == "contextual_rewrite":
+                    rewritten_query = first.transformed_text
+                    search_text = rewritten_query
+        except Exception:
+            from loguru import logger
+
+            logger.opt(exception=True).warning(
+                "Session context rewriting failed, using original query"
+            )
+
+    result = await _search_impl(
+        search_text, engine, top_k, collection, score_threshold,
+        session_id=session_id, rewritten_query=rewritten_query,
+    )
+
+    # Record turn in session
+    if session_id and effective.session_enabled:
+        try:
+            svc = _build_session_service(conn)
+            chunk_ids = [
+                uuid.UUID(r["document_id"]) for r in result.get("results", [])
+            ]
+            await svc.record_turn(
+                uuid.UUID(session_id),
+                query,
+                rewritten_query=rewritten_query,
+                search_results=result.get("results"),
+                search_log_id=(
+                    uuid.UUID(result["query_id"]) if "query_id" in result else None
+                ),
+                result_chunk_ids=chunk_ids or None,
+            )
+        except Exception:
+            from loguru import logger
+
+            logger.opt(exception=True).warning(
+                "Failed to record session turn for {session_id}",
+                session_id=session_id,
+            )
+
+    return result
 
 
 @mcp.tool
@@ -569,3 +645,140 @@ async def update_setting(
     await sr.load_overrides()
 
     return {"key": key, "old_value": old_value, "new_value": validated}
+
+
+# ---------------------------------------------------------------------------
+# Helpers — Session
+# ---------------------------------------------------------------------------
+
+
+def _build_session_service(conn: Any) -> Any:
+    """Build a SessionService from connection manager."""
+    from opiko.session.repository import PgSessionRepo
+    from opiko.session.service import SessionService
+
+    repo = PgSessionRepo(conn.pg_session_factory)
+    return SessionService(repo)
+
+
+# ---------------------------------------------------------------------------
+# MCP Tools — Sessions
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool
+async def session_create(
+    ctx: Context,
+    collection: str | None = None,
+    metadata: dict[str, Any] | None = None,
+    ttl_minutes: int | None = None,
+) -> dict[str, Any]:
+    """Create a new conversation session for context-aware search.
+
+    Sessions track query history across multiple searches. Pass the
+    returned session_id to the search tool for context-aware retrieval
+    that resolves coreferences and maintains topic continuity.
+    """
+    conn, settings, sr, _ = _ctx_parts(ctx)
+    from opiko.session.models import SessionCreate
+
+    effective = sr if sr is not None else settings
+
+    svc = _build_session_service(conn)
+    req = SessionCreate(
+        collection=collection,
+        metadata=metadata or {},
+        ttl_minutes=ttl_minutes,
+    )
+    info = await svc.create_session(
+        req, default_ttl_minutes=effective.session_ttl_minutes
+    )
+    return {
+        "session_id": str(info.id),
+        "status": info.status,
+        "collection": info.collection,
+        "expires_at": str(info.expires_at) if info.expires_at else None,
+    }
+
+
+@mcp.tool
+async def session_close(
+    session_id: str,
+    ctx: Context,
+) -> dict[str, Any]:
+    """Close an active session.
+
+    Closed sessions cannot accept new searches but their history
+    remains accessible.
+    """
+    conn, *_ = _ctx_parts(ctx)
+    svc = _build_session_service(conn)
+    try:
+        info = await svc.close_session(uuid.UUID(session_id))
+        return {"session_id": str(info.id), "status": info.status}
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool
+async def session_get(
+    session_id: str,
+    ctx: Context,
+) -> dict[str, Any]:
+    """Get session details and recent conversation turns.
+
+    Returns session metadata and the most recent turns including
+    queries, rewritten queries, and result summaries.
+    """
+    conn, *_ = _ctx_parts(ctx)
+    svc = _build_session_service(conn)
+    try:
+        detail = await svc.get_session(uuid.UUID(session_id))
+        return {
+            "session_id": str(detail.id),
+            "status": detail.status,
+            "collection": detail.collection,
+            "turn_count": detail.turn_count,
+            "created_at": str(detail.created_at),
+            "expires_at": str(detail.expires_at) if detail.expires_at else None,
+            "metadata": detail.metadata,
+            "turns": [
+                {
+                    "turn_index": t.turn_index,
+                    "query_text": t.query_text,
+                    "rewritten_query": t.rewritten_query,
+                    "result_summary": t.result_summary,
+                    "created_at": str(t.created_at),
+                }
+                for t in detail.turns
+            ],
+        }
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool
+async def session_list(
+    ctx: Context,
+    limit: int = 20,
+    active_only: bool = True,
+) -> list[dict[str, Any]]:
+    """List conversation sessions.
+
+    Returns a summary of each session including ID, status,
+    collection, turn count, and timestamps.
+    """
+    conn, *_ = _ctx_parts(ctx)
+    svc = _build_session_service(conn)
+    sessions = await svc.list_sessions(limit=limit, active_only=active_only)
+    return [
+        {
+            "session_id": str(s.id),
+            "status": s.status,
+            "collection": s.collection,
+            "turn_count": s.turn_count,
+            "created_at": str(s.created_at),
+            "expires_at": str(s.expires_at) if s.expires_at else None,
+        }
+        for s in sessions
+    ]

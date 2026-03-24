@@ -15,6 +15,7 @@ async def get_query_transformer(
     strategy: str,
     settings: OpiKoSettings,
     resolver: CredentialResolver | None = None,
+    context_turns: list | None = None,
 ) -> BaseQueryTransformer:
     """Create a query transformer for the given strategy.
 
@@ -43,6 +44,11 @@ async def get_query_transformer(
         return MultiQueryTransformer(
             client, max_queries=settings.pre_retrieve_max_queries
         )
+
+    if strategy == "contextual_rewrite":
+        from opiko.pre_retrieve.contextual_rewriter import ContextualRewriter
+
+        return ContextualRewriter(client, context_turns or [])
 
     msg = f"Unknown pre-retrieve strategy: {strategy}"
     raise ValueError(msg)

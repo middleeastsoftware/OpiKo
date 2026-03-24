@@ -71,3 +71,7 @@ class PreRetrieveError(OpikoError):
 
 class SettingsError(OpikoError):
     """Raised when a settings override operation fails."""
+
+
+class SessionError(OpikoError):
+    """Raised when a session operation fails."""

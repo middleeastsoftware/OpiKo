@@ -581,6 +581,13 @@ class SearchRequest(BaseModel):
         None,
         description="Optional filters to narrow results.",
     )
+    session_id: uuid.UUID | None = Field(
+        None,
+        description=(
+            "Session ID for context-aware search. When provided, "
+            "conversation history is used to improve query understanding."
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -656,6 +663,17 @@ class SearchResultResponse(BaseModel):
     collection: str = Field(description="Collection searched, or 'all'.")
     top_k: int = Field(description="Maximum results requested.")
     score_threshold: float = Field(description="Minimum score threshold applied.")
+    session_id: uuid.UUID | None = Field(
+        None,
+        description="Session ID if this search was part of a session.",
+    )
+    rewritten_query: str | None = Field(
+        None,
+        description=(
+            "Context-aware rewritten query. Only set when session-based "
+            "contextual rewriting was applied."
+        ),
+    )
 
 
 class SearchLogSummary(BaseModel):
@@ -1014,3 +1032,64 @@ class CollectionSettingDeleteResponse(BaseModel):
 
     message: str = Field(description="Confirmation message.")
     key: str = Field(description="Setting key that was removed.")
+
+
+# ---------------------------------------------------------------------------
+# Sessions
+# ---------------------------------------------------------------------------
+
+
+class SessionCreateRequest(BaseModel):
+    """Request body to create a conversation session."""
+
+    collection: str | None = Field(
+        None, description="Scope the session to a specific collection."
+    )
+    metadata: dict[str, Any] | None = Field(
+        None, description="Arbitrary metadata (e.g., saga workflow_id)."
+    )
+    ttl_minutes: int | None = Field(
+        None,
+        ge=1,
+        description="Session TTL in minutes. Defaults to global session_ttl_minutes.",
+    )
+
+
+class SessionInfoResponse(BaseModel):
+    """Session summary."""
+
+    session_id: uuid.UUID = Field(description="Unique session identifier.")
+    status: str = Field(description="Session status: active, closed, or expired.")
+    collection: str | None = Field(None, description="Collection scope.")
+    turn_count: int = Field(description="Number of search turns recorded.")
+    created_at: datetime = Field(description="When the session was created.")
+    updated_at: datetime = Field(description="When the session was last updated.")
+    expires_at: datetime | None = Field(None, description="When the session expires.")
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Caller-provided metadata."
+    )
+
+
+class SessionTurnResponse(BaseModel):
+    """A single conversation turn."""
+
+    turn_index: int = Field(description="Turn position in the session.")
+    query_text: str = Field(description="Original query text.")
+    rewritten_query: str | None = Field(
+        None, description="Context-aware rewritten query."
+    )
+    result_summary: str | None = Field(
+        None, description="Summary of top search results."
+    )
+    result_chunk_ids: list[uuid.UUID] | None = Field(
+        None, description="Chunk IDs from search results."
+    )
+    created_at: datetime = Field(description="When this turn was recorded.")
+
+
+class SessionDetailResponse(SessionInfoResponse):
+    """Session with recent conversation turns."""
+
+    turns: list[SessionTurnResponse] = Field(
+        default_factory=list, description="Recent conversation turns."
+    )

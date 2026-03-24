@@ -77,6 +77,11 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "refine_entity_boost_enabled": SettingCategory.safe,
     "refine_entity_boost_weight": SettingCategory.safe,
     "refine_rerank_stages": SettingCategory.protected,
+    # Session
+    "session_enabled": SettingCategory.safe,
+    "session_ttl_minutes": SettingCategory.safe,
+    "session_context_turns": SettingCategory.safe,
+    "session_context_model": SettingCategory.careful,
     # Route
     "route_enabled": SettingCategory.safe,
     "route_provider": SettingCategory.safe,
@@ -150,6 +155,15 @@ CAREFUL_WARNINGS: dict[str, str] = {
     ),
     "rerank_credential_name": (
         "Reranking will use the new credential on the next query."
+    ),
+    "route_model": (
+        "Query routing will use the new model on the next request."
+    ),
+    "pre_retrieve_model": (
+        "Pre-retrieval transformations will use the new model on the next query."
+    ),
+    "session_context_model": (
+        "Session context rewriting will use the new model on the next query."
     ),
 }
 

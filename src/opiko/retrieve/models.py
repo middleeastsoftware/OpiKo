@@ -34,6 +34,7 @@ class SearchQuery(BaseModel):
     collection: str | None = None
     strategy: str | None = None
     filters: SearchFilters | None = None
+    session_id: uuid.UUID | None = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

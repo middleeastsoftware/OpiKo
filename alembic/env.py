@@ -17,6 +17,7 @@ if config.config_file_name is not None:
 import opiko.evaluate.db.pg_models  # noqa: E402
 import opiko.refine.db.pg_models  # noqa: E402
 import opiko.retrieve.db.pg_models  # noqa: E402
+import opiko.session.db.pg_models  # noqa: E402
 import opiko.shared.db.pg_models  # noqa: E402, F401
 from opiko.ingest.db.pg_models import Base  # noqa: E402
 

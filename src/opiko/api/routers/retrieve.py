@@ -13,8 +13,10 @@ from opiko.api.deps import (
     ConnDep,
     PreRetrieveDep,
     RefineDep,
+    ResolverDep,
     RouterDep,
     SettingsDep,
+    SettingsResolverDep,
     get_search_engine_or_hybrid,
 )
 from opiko.api.schemas import (
@@ -31,6 +33,39 @@ from opiko.retrieve.models import SearchFilters, SearchQuery, SearchResponse
 router = APIRouter()
 
 EngineDep = Annotated[Any, Depends(get_search_engine_or_hybrid)]
+
+
+async def _record_session_turn(
+    body: SearchRequest,
+    resp: SearchResultResponse,
+    conn: ConnDep,
+) -> None:
+    """Record a session turn after search, if session_id is set."""
+    if not body.session_id:
+        return
+    try:
+        from opiko.session.repository import PgSessionRepo
+        from opiko.session.service import SessionService
+
+        svc = SessionService(PgSessionRepo(conn.pg_session_factory))
+        results_for_summary = [
+            {"content": r.content, "source": r.source, "score": r.score}
+            for r in resp.results
+        ]
+        chunk_ids = [r.chunk_id for r in resp.results] or None
+        await svc.record_turn(
+            body.session_id,
+            body.query,
+            rewritten_query=resp.rewritten_query,
+            search_results=results_for_summary,
+            search_log_id=resp.query_id,
+            result_chunk_ids=chunk_ids,
+        )
+    except Exception:
+        logger.opt(exception=True).warning(
+            "Failed to record session turn for {session_id}",
+            session_id=body.session_id,
+        )
 
 
 def _build_result_items(response: SearchResponse) -> list[SearchResultItem]:
@@ -75,11 +110,42 @@ async def search(
     query_router: RouterDep,
     request: Request,
     settings: SettingsDep,
+    conn: ConnDep,
+    sr: SettingsResolverDep,
+    resolver: ResolverDep,
 ) -> SearchResultResponse:
     """Execute a vector search query with post-retrieval refinement."""
+    effective = sr if sr is not None else settings
     filters = None
     if body.filters:
         filters = SearchFilters(**body.filters.model_dump())
+
+    # --- Session-aware contextual rewriting ---
+    session_rewritten_query: str | None = None
+    if body.session_id and effective.session_enabled:
+        try:
+            from opiko.generate import get_llm_client
+            from opiko.pre_retrieve.contextual_rewriter import ContextualRewriter
+            from opiko.session.repository import PgSessionRepo
+            from opiko.session.service import SessionService
+
+            session_svc = SessionService(PgSessionRepo(conn.pg_session_factory))
+            context_turns = await session_svc.get_context_turns(
+                body.session_id,
+                n_turns=effective.session_context_turns,
+            )
+            if context_turns:
+                model = effective.session_context_model or effective.pre_retrieve_model
+                client = await get_llm_client(model, settings, resolver=resolver)
+                rewriter = ContextualRewriter(client, context_turns)
+                transform_results = await rewriter.transform(body.query)
+                first = transform_results[0] if transform_results else None
+                if first and first.strategy == "contextual_rewrite":
+                    session_rewritten_query = first.transformed_text
+        except Exception:
+            logger.opt(exception=True).warning(
+                "Session context rewriting failed, using original query"
+            )
 
     # --- Query routing ---
     route_decision_schema: RouteDecisionSchema | None = None
@@ -102,8 +168,10 @@ async def search(
             )
 
     # --- Pre-retrieval query transformation ---
-    search_text = body.query
-    original_query: str | None = None
+    search_text = session_rewritten_query or body.query
+    original_query: str | None = (
+        session_rewritten_query if session_rewritten_query else None
+    )
     pre_retrieve_latency = 0.0
 
     if pre_retrieve is not None:
@@ -182,7 +250,7 @@ async def search(
                         max(resp.latency_ms for resp in responses)
                         + pre_retrieve_latency
                     )
-                    return SearchResultResponse(
+                    rrf_resp = SearchResultResponse(
                         query_id=first_resp.query_id,
                         query_text=body.query,
                         original_query=body.query,
@@ -193,7 +261,11 @@ async def search(
                         collection=first_resp.collection,
                         top_k=effective_top_k,
                         score_threshold=first_resp.score_threshold,
+                        session_id=body.session_id,
+                        rewritten_query=session_rewritten_query,
                     )
+                    await _record_session_turn(body, rrf_resp, conn)
+                    return rrf_resp
 
                 # Single rewritten query
                 original_query = body.query
@@ -248,28 +320,40 @@ async def search(
                     )
                 )
 
-            return SearchResultResponse(
+            resp = SearchResultResponse(
                 query_id=response.query_id,
                 query_text=response.query_text,
                 original_query=original_query,
                 route_decision=route_decision_schema,
                 results=refined_items,
                 total_results=len(refined_items),
-                latency_ms=response.latency_ms + refine_result.latency_ms + pre_retrieve_latency,
+                latency_ms=(
+                    response.latency_ms
+                    + refine_result.latency_ms
+                    + pre_retrieve_latency
+                ),
                 collection=response.collection,
                 top_k=response.top_k,
                 score_threshold=response.score_threshold,
+                session_id=body.session_id,
+                rewritten_query=session_rewritten_query,
             )
+            await _record_session_turn(body, resp, conn)
+            return resp
         except Exception:
             logger.opt(exception=True).warning(
                 "Refine pipeline failed, returning raw results"
             )
 
-    return SearchResultResponse(
+    resp = SearchResultResponse(
         **response.model_dump(),
         original_query=original_query,
         route_decision=route_decision_schema,
+        session_id=body.session_id,
+        rewritten_query=session_rewritten_query,
     )
+    await _record_session_turn(body, resp, conn)
+    return resp
 
 
 @router.get(

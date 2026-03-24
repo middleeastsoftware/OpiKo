@@ -196,6 +196,12 @@ class OpiKoSettings(BaseSettings):
     api_request_timeout: float = 30.0
     health_check_timeout: float = 10.0
 
+    # Session
+    session_enabled: bool = False
+    session_ttl_minutes: int = 1440  # 24 hours
+    session_context_turns: int = 5  # past turns for context building
+    session_context_model: str | None = None  # None = use pre_retrieve_model
+
     # Evaluate
     evaluate_judge_model: str = "gpt-4o"
     evaluate_faithfulness_threshold: float = 0.7

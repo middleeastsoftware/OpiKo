@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from loguru import logger
 
 from opiko.retrieve.db.pg_models import SearchLogModel
@@ -19,6 +21,8 @@ class SearchLogger:
         self,
         query: SearchQuery,
         response: SearchResponse,
+        *,
+        session_id: uuid.UUID | None = None,
     ) -> None:
         """Persist a search log entry. Never propagates errors."""
         try:
@@ -38,6 +42,7 @@ class SearchLogger:
                     if query.filters
                     else None
                 ),
+                session_id=session_id,
             )
             await self._log_repo.create(entry)
         except Exception:

@@ -15,6 +15,7 @@ from opiko.shared.config import get_settings
 from opiko.shared.exceptions import (
     EvaluateError,
     RetrieveError,
+    SessionError,
     SettingsError,
     StoreError,
     UploadError,
@@ -60,6 +61,13 @@ TAG_METADATA = [
     {
         "name": "health",
         "description": "Storage backend connectivity and readiness checks.",
+    },
+    {
+        "name": "sessions",
+        "description": (
+            "Conversation session management — create, list, and close "
+            "sessions for context-aware RAG search."
+        ),
     },
     {
         "name": "ingest",
@@ -228,6 +236,17 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.exception_handler(SessionError)
+    async def session_error_handler(request, exc):  # type: ignore[no-untyped-def]
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": str(exc),
+                "error_code": "SESSION_ERROR",
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
     @app.exception_handler(SettingsError)
     async def settings_error_handler(request, exc):  # type: ignore[no-untyped-def]
         return JSONResponse(
@@ -248,12 +267,14 @@ def create_app() -> FastAPI:
         health,
         ingest,
         retrieve,
+        session,
         settings,
         settings_overrides,
         watch,
     )
 
     app.include_router(health.router, tags=["health"])
+    app.include_router(session.router, prefix="/sessions", tags=["sessions"])
     app.include_router(ingest.router, prefix="/ingest", tags=["ingest"])
     app.include_router(retrieve.router, prefix="/retrieve", tags=["retrieve"])
     app.include_router(evaluate.router, prefix="/evaluate", tags=["evaluate"])
