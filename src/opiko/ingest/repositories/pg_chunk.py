@@ -40,13 +40,16 @@ class PgChunkRepo(PgRepoBase):
 
     @staticmethod
     def _to_model(chunk: Chunk) -> ChunkModel:
+        # Strip null bytes — PostgreSQL UTF-8 encoding rejects 0x00
+        content = chunk.content.replace("\x00", "") if chunk.content else chunk.content
+        section_title = chunk.section_title.replace("\x00", "") if chunk.section_title else chunk.section_title
         return ChunkModel(
             id=chunk.id,
             document_id=chunk.document_id,
-            content=chunk.content,
+            content=content,
             chunk_index=chunk.chunk_index,
             content_hash=chunk.content_hash,
-            section_title=chunk.section_title,
+            section_title=section_title,
             page_number=chunk.page_number,
             parent_id=chunk.parent_id,
             embedding_status=chunk.embedding_status,
