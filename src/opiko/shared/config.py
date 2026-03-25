@@ -1,7 +1,10 @@
 """OpiKo configuration via Pydantic Settings."""
 
+import base64
+import binascii
 from urllib.parse import quote_plus
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -82,6 +85,28 @@ class OpiKoSettings(BaseSettings):
 
     # Credentials
     credential_encryption_key: str | None = None
+
+    @field_validator("credential_encryption_key", mode="before")
+    @classmethod
+    def validate_fernet_key(cls, v: str | None) -> str | None:
+        if v is None or v == "":
+            return None
+        try:
+            decoded = base64.urlsafe_b64decode(v)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError(
+                "OPIKO_CREDENTIAL_ENCRYPTION_KEY is set but is not a valid "
+                "Fernet key (must be 32 url-safe base64-encoded bytes). "
+                "Generate one with: python -c "
+                '"from cryptography.fernet import Fernet; '
+                'print(Fernet.generate_key().decode())"'
+            ) from exc
+        if len(decoded) != 32:
+            raise ValueError(
+                f"OPIKO_CREDENTIAL_ENCRYPTION_KEY decoded to {len(decoded)} "
+                "bytes, expected 32"
+            )
+        return v
 
     # Credential name overrides (use specific named credentials per role)
     embedding_credential_name: str | None = None
