@@ -11,11 +11,12 @@ from loguru import logger
 
 from opiko.api.deps import (
     ConnDep,
-    GraphEnricherDep,
     PreRetrieveDep,
     RefineDep,
     RouterDep,
     SettingsDep,
+    SettingsResolverDep,
+    get_graph_enricher,
     get_search_engine_or_hybrid,
 )
 from opiko.graph.models import GraphMode
@@ -75,11 +76,17 @@ async def search(
     refine_pipeline: RefineDep,
     pre_retrieve: PreRetrieveDep,
     query_router: RouterDep,
-    graph_enricher: GraphEnricherDep,
+    conn: ConnDep,
+    settings_resolver: SettingsResolverDep,
     request: Request,
     settings: SettingsDep,
 ) -> SearchResultResponse:
     """Execute a vector search query with post-retrieval refinement."""
+    # Build graph enricher with collection from the already-parsed body
+    graph_enricher = await get_graph_enricher(
+        conn, settings_resolver, collection=body.collection,
+    )
+
     filters = None
     if body.filters:
         filters = SearchFilters(**body.filters.model_dump())
@@ -160,9 +167,28 @@ async def search(
                     effective_top_k = body.top_k or settings.retrieve_top_k
                     sorted_ids = sorted_ids[:effective_top_k]
 
+                    # Graph enrichment on merged multi-query results
+                    mq_graph_output = None
+                    merged_enriched = [results_by_id[cid] for cid in sorted_ids]
+                    if graph_enricher is not None and merged_enriched:
+                        try:
+                            mq_mode = GraphMode(body.graph_mode) if body.graph_mode else None
+                            mq_graph_output = await graph_enricher.enrich(
+                                query=body.query,
+                                results=merged_enriched,
+                                mode=mq_mode,
+                            )
+                        except Exception:
+                            logger.opt(exception=True).warning(
+                                "GraphEnricher failed on multi-query — continuing without graph context"
+                            )
+
                     merged_items: list[SearchResultItem] = []
                     for cid in sorted_ids:
                         r = results_by_id[cid]
+                        mq_chunk_ctx = None
+                        if mq_graph_output and mq_graph_output.chunk_graph_contexts:
+                            mq_chunk_ctx = mq_graph_output.chunk_graph_contexts.get(str(r.chunk_id))
                         merged_items.append(
                             SearchResultItem(
                                 chunk_id=r.chunk_id,
@@ -177,6 +203,7 @@ async def search(
                                 summary=r.summary,
                                 entities=r.entities,
                                 keywords=r.keywords,
+                                graph_context=mq_chunk_ctx,
                             )
                         )
 
@@ -196,7 +223,7 @@ async def search(
                         collection=first_resp.collection,
                         top_k=effective_top_k,
                         score_threshold=first_resp.score_threshold,
-                        query_graph_context=None,
+                        query_graph_context=mq_graph_output.query_graph_context if mq_graph_output else None,
                     )
 
                 # Single rewritten query

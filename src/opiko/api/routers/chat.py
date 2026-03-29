@@ -11,11 +11,12 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from opiko.api.deps import (
-    GraphEnricherDep,
+    ConnDep,
     RefineDep,
     ResolverDep,
     SettingsDep,
     SettingsResolverDep,
+    get_graph_enricher,
     get_search_engine_or_hybrid,
 )
 from opiko.api.schemas import SearchResultItem
@@ -83,7 +84,7 @@ async def chat(
     body: ChatRequest,
     engine: EngineDep,
     refine_pipeline: RefineDep,
-    graph_enricher: GraphEnricherDep,
+    conn: ConnDep,
     settings: SettingsDep,
     settings_resolver: SettingsResolverDep,
     resolver: ResolverDep,
@@ -91,6 +92,11 @@ async def chat(
     """Execute a RAG chat: search, refine, graph enrich, LLM generate."""
     t0 = time.perf_counter()
     query_id = uuid.uuid4()
+
+    # Build graph enricher with collection from the already-parsed body
+    graph_enricher = await get_graph_enricher(
+        conn, settings_resolver, collection=body.collection,
+    )
 
     # ------------------------------------------------------------------
     # Step 1 — Vector search

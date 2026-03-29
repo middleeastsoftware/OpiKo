@@ -221,36 +221,53 @@ class GraphEnricher:
         ctx = build_context_string(found_entities, relations)
         return ctx or None, len(found_entities), len(relations)
 
+    async def _enrich_single_chunk(
+        self, result: EnrichedResult, hops: int,
+    ) -> tuple[str, str | None, int, int]:
+        """Enrich a single chunk. Returns (chunk_id, context, ent_count, rel_count)."""
+        if not result.content or not result.content.strip():
+            return str(result.chunk_id), None, 0, 0
+
+        detected = await self._linker.detect_async(result.content)
+        if not detected:
+            return str(result.chunk_id), None, 0, 0
+
+        entity_pairs = [(e.text, e.node_type) for e in detected]
+        found_entities, relations = await self._client.get_context_for_entities(
+            entity_pairs, hops=hops,
+        )
+        if not found_entities and not relations:
+            return str(result.chunk_id), None, 0, 0
+
+        ctx = build_context_string(found_entities, relations)
+        return str(result.chunk_id), ctx or None, len(found_entities), len(relations)
+
     async def _run_chunk_enrichment(
         self, results: list[EnrichedResult], hops: int,
     ) -> tuple[dict[str, str], int, int]:
         """Detect entities per chunk and retrieve their Neo4j context.
 
+        All chunks are processed concurrently via ``asyncio.gather``.
         Returns ``(chunk_id_to_context, total_entities, total_relations)``.
         """
+        if not results:
+            return {}, 0, 0
+
+        tasks = [self._enrich_single_chunk(r, hops) for r in results]
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+
         chunk_ctxs: dict[str, str] = {}
         total_ent = 0
         total_rel = 0
 
-        for result in results:
-            if not result.content or not result.content.strip():
+        for outcome in outcomes:
+            if isinstance(outcome, BaseException):
+                logger.warning("Chunk enrichment failed for one chunk: {}", outcome)
                 continue
-
-            detected = await self._linker.detect_async(result.content)
-            if not detected:
-                continue
-
-            entity_pairs = [(e.text, e.node_type) for e in detected]
-            found_entities, relations = await self._client.get_context_for_entities(
-                entity_pairs, hops=hops,
-            )
-            if not found_entities and not relations:
-                continue
-
-            ctx = build_context_string(found_entities, relations)
+            chunk_id, ctx, ent_count, rel_count = outcome
             if ctx:
-                chunk_ctxs[str(result.chunk_id)] = ctx
-                total_ent += len(found_entities)
-                total_rel += len(relations)
+                chunk_ctxs[chunk_id] = ctx
+                total_ent += ent_count
+                total_rel += rel_count
 
         return chunk_ctxs, total_ent, total_rel

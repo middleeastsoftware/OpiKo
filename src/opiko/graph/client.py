@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 
 from loguru import logger
@@ -17,7 +18,7 @@ _FULLTEXT_SEARCH = """
 CALL db.index.fulltext.queryNodes('entity_name_fulltext', $search_term)
 YIELD node, score
 WHERE NOT node:EpisodicNode
-AND node.trust_score >= 0.6
+AND node.trust_score >= $trust_score_min
 RETURN node.id AS id,
        COALESCE(node.entity_type, labels(node)[0]) AS label,
        node.name AS name,
@@ -31,7 +32,7 @@ _FULLTEXT_SEARCH_TYPED = """
 CALL db.index.fulltext.queryNodes('entity_name_fulltext', $search_term)
 YIELD node, score
 WHERE NOT node:EpisodicNode
-AND node.trust_score >= 0.6
+AND node.trust_score >= $trust_score_min
 AND labels(node)[0] = $node_type
 RETURN node.id AS id,
        COALESCE(node.entity_type, labels(node)[0]) AS label,
@@ -46,7 +47,7 @@ _FALLBACK_SEARCH = """
 MATCH (n)
 WHERE NOT n:EpisodicNode
 AND toLower(n.name) CONTAINS toLower($name)
-AND n.trust_score >= 0.6
+AND n.trust_score >= $trust_score_min
 RETURN n.id AS id,
        COALESCE(n.entity_type, labels(n)[0]) AS label,
        n.name AS name,
@@ -60,7 +61,7 @@ _FALLBACK_SEARCH_TYPED = """
 MATCH (n)
 WHERE NOT n:EpisodicNode
 AND toLower(n.name) CONTAINS toLower($name)
-AND n.trust_score >= 0.6
+AND n.trust_score >= $trust_score_min
 AND labels(n)[0] = $node_type
 RETURN n.id AS id,
        COALESCE(n.entity_type, labels(n)[0]) AS label,
@@ -75,7 +76,7 @@ _ENTITY_RELATIONS = """
 MATCH (a {id: $id})-[r]-(b)
 WHERE type(r) <> 'MENTIONS'
 AND r.expired_at IS NULL
-AND r.trust_score >= 0.6
+AND r.trust_score >= $trust_score_min
 RETURN a.name AS from_name,
        type(r) AS relation_type,
        b.name AS to_name,
@@ -96,8 +97,9 @@ _HEALTH_CHECK = "RETURN 1 AS ok"
 class GraphClient:
     """Async Neo4j reader for Knowledge Graph entity and relation lookups."""
 
-    def __init__(self, driver: AsyncDriver) -> None:
+    def __init__(self, driver: AsyncDriver, trust_score_min: float = 0.6) -> None:
         self._driver = driver
+        self._trust_score_min = trust_score_min
 
     # ------------------------------------------------------------------
     # search_entities
@@ -118,7 +120,11 @@ class GraphClient:
         safe_name = entity_name.replace('"', '\\"').replace("'", "\\'")
         search_term = f"{safe_name}*"
 
-        params: dict = {"search_term": search_term, "limit": limit}
+        params: dict = {
+            "search_term": search_term,
+            "limit": limit,
+            "trust_score_min": self._trust_score_min,
+        }
         if node_type is not None:
             params["node_type"] = node_type
 
@@ -138,7 +144,11 @@ class GraphClient:
             )
 
         # --- fallback: CONTAINS scan ---
-        fallback_params: dict = {"name": entity_name, "limit": limit}
+        fallback_params: dict = {
+            "name": entity_name,
+            "limit": limit,
+            "trust_score_min": self._trust_score_min,
+        }
         if node_type is not None:
             fallback_params["node_type"] = node_type
 
@@ -165,7 +175,7 @@ class GraphClient:
 
         async with self._driver.session() as session:
             result = await session.run(
-                _ENTITY_RELATIONS, {"id": entity_id, "limit": limit}
+                _ENTITY_RELATIONS, {"id": entity_id, "limit": limit, "trust_score_min": self._trust_score_min}
             )
             relations: list[GraphRelation] = []
             async for record in result:
@@ -209,22 +219,40 @@ class GraphClient:
             ``(found_entities, all_relations)``
         """
         t0 = time.perf_counter()
-        found_entities: list[dict] = []
-        all_relations: list[GraphRelation] = []
-        seen_ids: set[str] = set()
 
-        for entity_name, node_type in entities:
-            matches = await self.search_entities(
-                entity_name, node_type=node_type
-            )
-            for entity in matches:
+        # Phase 1: search all entities concurrently
+        search_tasks = [
+            self.search_entities(name, node_type=ntype)
+            for name, ntype in entities
+        ]
+        search_results = await asyncio.gather(*search_tasks, return_exceptions=True)
+
+        # Deduplicate by entity ID
+        found_entities: list[dict] = []
+        seen_ids: set[str] = set()
+        for result in search_results:
+            if isinstance(result, BaseException):
+                logger.warning("Entity search failed: {}", result)
+                continue
+            for entity in result:
                 eid = entity["id"]
-                if eid in seen_ids:
-                    continue
-                seen_ids.add(eid)
-                found_entities.append(entity)
-                relations = await self.get_entity_relations(eid, hops=hops)
-                all_relations.extend(relations)
+                if eid not in seen_ids:
+                    seen_ids.add(eid)
+                    found_entities.append(entity)
+
+        # Phase 2: fetch relations for all unique entities concurrently
+        relation_tasks = [
+            self.get_entity_relations(ent["id"], hops=hops)
+            for ent in found_entities
+        ]
+        relation_results = await asyncio.gather(*relation_tasks, return_exceptions=True)
+
+        all_relations: list[GraphRelation] = []
+        for result in relation_results:
+            if isinstance(result, BaseException):
+                logger.warning("Relation fetch failed: {}", result)
+                continue
+            all_relations.extend(result)
 
         elapsed_ms = (time.perf_counter() - t0) * 1000
         logger.debug(

@@ -110,8 +110,7 @@ class ConnectionManager:
                 auth=(self._settings.neo4j_user, self._settings.neo4j_password),
                 max_connection_pool_size=self._settings.neo4j_max_connection_pool_size,
             )
-            # verify_connectivity() is synchronous in neo4j 5.x
-            self._neo4j_driver.verify_connectivity()
+            await self._neo4j_driver.verify_connectivity()
             self._store_status["neo4j"] = True
             logger.info("Neo4j initialized successfully")
         except Exception:

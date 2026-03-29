@@ -280,15 +280,17 @@ RefineDep = Annotated["RefinePipeline", Depends(get_refine_pipeline)]
 
 
 async def get_graph_enricher(
-    conn: ConnDep,
-    settings_resolver: SettingsResolverDep,
-    request: Request,
+    conn: ConnectionManager,
+    settings_resolver: SettingsResolver,
+    collection: str | None = None,
 ) -> GraphEnricher | None:
     """Build a GraphEnricher, or None when Neo4j is unavailable.
 
     Resolves per-collection overrides for ``graph_enricher_enabled`` and
-    ``graph_enricher_default_mode`` when a ``collection`` field is present
-    in the request body.
+    ``graph_enricher_default_mode`` when *collection* is provided.
+
+    This is called directly by route handlers (not via ``Depends``),
+    because ``collection`` comes from the already-parsed request body.
     """
     from loguru import logger
 
@@ -296,14 +298,7 @@ async def get_graph_enricher(
     effective_enabled = settings_resolver.graph_enricher_enabled
     effective_mode = settings_resolver.graph_enricher_default_mode
     effective_threshold = settings_resolver.graph_enricher_gliner_threshold
-
-    # Attempt to extract collection from the request body
-    collection: str | None = None
-    try:
-        body = await request.json()
-        collection = body.get("collection") if isinstance(body, dict) else None
-    except Exception:
-        pass
+    effective_trust_min = settings_resolver.graph_enricher_trust_score_min
 
     # Apply collection-level overrides when available
     if collection:
@@ -330,7 +325,7 @@ async def get_graph_enricher(
         return None
     if conn.neo4j_driver is None:
         return None
-    client = GraphClient(conn.neo4j_driver)
+    client = GraphClient(conn.neo4j_driver, trust_score_min=effective_trust_min)
     linker = GLiNERLinker(
         model_name=settings_resolver.graph_enricher_gliner_model,
         threshold=effective_threshold,
@@ -340,9 +335,6 @@ async def get_graph_enricher(
         linker=linker,
         default_mode=GraphMode(effective_mode),
     )
-
-
-GraphEnricherDep = Annotated["GraphEnricher | None", Depends(get_graph_enricher)]
 
 
 async def get_pre_retrieve_pipeline(
