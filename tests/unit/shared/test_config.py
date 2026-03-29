@@ -22,3 +22,18 @@ class TestQdrantCollectionName:
 
     def test_combined(self) -> None:
         assert qdrant_collection_name("org/my model v2") == "opiko_org_my_model_v2"
+
+
+class TestQuantizeSettings:
+    def test_defaults(self) -> None:
+        s = OpiKoSettings(_env_file=None)
+        assert s.quantize_enabled is False
+        assert s.quantize_bits == 4
+        assert s.quantize_seed == 42
+        assert s.quantize_cache_enabled is False
+        assert s.quantize_cache_max_size == 10000
+
+    def test_override(self) -> None:
+        s = OpiKoSettings(_env_file=None, quantize_enabled=True, quantize_bits=3)
+        assert s.quantize_enabled is True
+        assert s.quantize_bits == 3

@@ -236,6 +236,13 @@ class OpiKoSettings(BaseSettings):
     evaluate_auto_sample_rate: float = 1.0
     evaluate_metric_weights: dict[str, float] | None = None
 
+    # Quantization (TurboQuant)
+    quantize_enabled: bool = False
+    quantize_bits: int = 4
+    quantize_seed: int = 42
+    quantize_cache_enabled: bool = False
+    quantize_cache_max_size: int = 10000
+
 
 def qdrant_collection_name(model_name: str) -> str:
     """Derive a Qdrant collection name from an embedding model name."""

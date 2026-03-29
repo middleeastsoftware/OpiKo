@@ -58,6 +58,10 @@ class SemanticDedup:
             normalized = embeddings / norms
             sim_matrix = normalized @ normalized.T
 
+            # NOTE: For N > 100 chunks, TurboQuant inner product estimation
+            # could replace full cosine similarity. Currently using numpy
+            # which is fast enough for typical refine batch sizes (5-20 chunks).
+
             # For each pair above threshold, drop the lower-scored chunk
             drop: set[int] = set()
             for i in range(len(indexed)):

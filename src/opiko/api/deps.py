@@ -87,6 +87,17 @@ async def get_search_engine(
     metadata_repo = MongoMetadataRepo(conn.mongo_db)
     enrichment_repo = MongoEnrichmentRepo(conn.mongo_db)
     vector_store = QdrantVectorStore(conn.qdrant_client)
+
+    if settings.quantize_enabled:
+        from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
+
+        vector_store = QuantizedVectorStoreWrapper(
+            inner=vector_store,
+            dimension=settings.embedding_dimensions,
+            bits=settings.quantize_bits,
+            seed=settings.quantize_seed,
+        )
+
     log_repo = PgSearchLogRepo(conn.pg_session_factory)
 
     embedder = await get_query_embedder(settings, resolver=resolver)
@@ -161,6 +172,17 @@ async def get_embed_job(
     chunk_repo = PgChunkRepo(conn.pg_session_factory)
     doc_repo = PgDocumentRepo(conn.pg_session_factory)
     vector_store = QdrantVectorStore(conn.qdrant_client)
+
+    if settings.quantize_enabled:
+        from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
+
+        vector_store = QuantizedVectorStoreWrapper(
+            inner=vector_store,
+            dimension=settings.embedding_dimensions,
+            bits=settings.quantize_bits,
+            seed=settings.quantize_seed,
+        )
+
     embedder = await get_embedder(settings, resolver=resolver)
 
     return _EmbedJob(
