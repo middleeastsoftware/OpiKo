@@ -11,6 +11,11 @@ from opiko.shared.config import OpiKoSettings
 from opiko.shared.credentials import CredentialResolver
 from opiko.shared.settings_resolver import SettingsResolver
 
+from opiko.graph.client import GraphClient
+from opiko.graph.enricher import GraphEnricher
+from opiko.graph.gliner import GLiNERLinker
+from opiko.graph.models import GraphMode
+
 if TYPE_CHECKING:
     from opiko.evaluate.engine import EvalEngine
     from opiko.ingest.jobs.embed_job import EmbedJob
@@ -272,6 +277,72 @@ async def get_refine_pipeline(
 
 
 RefineDep = Annotated["RefinePipeline", Depends(get_refine_pipeline)]
+
+
+async def get_graph_enricher(
+    conn: ConnDep,
+    settings_resolver: SettingsResolverDep,
+    request: Request,
+) -> GraphEnricher | None:
+    """Build a GraphEnricher, or None when Neo4j is unavailable.
+
+    Resolves per-collection overrides for ``graph_enricher_enabled`` and
+    ``graph_enricher_default_mode`` when a ``collection`` field is present
+    in the request body.
+    """
+    from loguru import logger
+
+    # Start with global/system-level defaults
+    effective_enabled = settings_resolver.graph_enricher_enabled
+    effective_mode = settings_resolver.graph_enricher_default_mode
+    effective_threshold = settings_resolver.graph_enricher_gliner_threshold
+
+    # Attempt to extract collection from the request body
+    collection: str | None = None
+    try:
+        body = await request.json()
+        collection = body.get("collection") if isinstance(body, dict) else None
+    except Exception:
+        pass
+
+    # Apply collection-level overrides when available
+    if collection:
+        try:
+            from opiko.shared.repositories.pg_collection_settings import (
+                PgCollectionSettingsRepo,
+            )
+
+            repo = PgCollectionSettingsRepo(conn.pg_session_factory)
+            col_settings = await repo.get_all(collection)
+            if "graph_enricher_enabled" in col_settings:
+                effective_enabled = col_settings["graph_enricher_enabled"]
+            if "graph_enricher_default_mode" in col_settings:
+                effective_mode = col_settings["graph_enricher_default_mode"]
+            if "graph_enricher_gliner_threshold" in col_settings:
+                effective_threshold = col_settings["graph_enricher_gliner_threshold"]
+        except Exception:
+            logger.opt(exception=True).warning(
+                "Failed to fetch collection settings for '{}' — using global defaults",
+                collection,
+            )
+
+    if not effective_enabled:
+        return None
+    if conn.neo4j_driver is None:
+        return None
+    client = GraphClient(conn.neo4j_driver)
+    linker = GLiNERLinker(
+        model_name=settings_resolver.graph_enricher_gliner_model,
+        threshold=effective_threshold,
+    )
+    return GraphEnricher(
+        client=client,
+        linker=linker,
+        default_mode=GraphMode(effective_mode),
+    )
+
+
+GraphEnricherDep = Annotated["GraphEnricher | None", Depends(get_graph_enricher)]
 
 
 async def get_pre_retrieve_pipeline(

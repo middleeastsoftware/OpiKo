@@ -41,7 +41,7 @@ def checker(mock_conn: MagicMock) -> HealthChecker:
 async def test_all_healthy(checker: HealthChecker) -> None:
     report = await checker.check_all()
     assert report.overall_healthy is True
-    assert len(report.stores) == 3
+    assert len(report.stores) == 4
     assert all(s.healthy for s in report.stores)
 
 

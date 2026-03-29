@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from neo4j import AsyncDriver, AsyncGraphDatabase
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -34,6 +35,7 @@ class ConnectionManager:
         self._mongo_db: AsyncIOMotorDatabase | None = None  # type: ignore[type-arg]
         self._qdrant_client: AsyncQdrantClient | None = None
         self._object_store: BaseObjectStore | None = None
+        self._neo4j_driver: AsyncDriver | None = None
         self._store_status: dict[str, bool] = {}
 
     @property
@@ -97,6 +99,25 @@ class ConnectionManager:
             self._store_status["object_store"] = False
             logger.exception("Failed to initialize object store")
 
+    async def _init_neo4j(self) -> None:
+        """Initialize Neo4j async driver."""
+        if not self._settings.neo4j_enabled:
+            logger.info("Neo4j is disabled — skipping initialization")
+            return
+        try:
+            self._neo4j_driver = AsyncGraphDatabase.driver(
+                self._settings.neo4j_uri,
+                auth=(self._settings.neo4j_user, self._settings.neo4j_password),
+                max_connection_pool_size=self._settings.neo4j_max_connection_pool_size,
+            )
+            # verify_connectivity() is synchronous in neo4j 5.x
+            self._neo4j_driver.verify_connectivity()
+            self._store_status["neo4j"] = True
+            logger.info("Neo4j initialized successfully")
+        except Exception:
+            self._store_status["neo4j"] = False
+            logger.exception("Failed to initialize Neo4j")
+
     async def initialize(self) -> None:
         """Initialize all storage connections.
 
@@ -108,6 +129,7 @@ class ConnectionManager:
         await self._init_mongo()
         await self._init_qdrant()
         await self._init_object_store()
+        await self._init_neo4j()
 
         ready = [name for name, ok in self._store_status.items() if ok]
         failed = [name for name, ok in self._store_status.items() if not ok]
@@ -130,6 +152,10 @@ class ConnectionManager:
         if self._qdrant_client is not None:
             await self._qdrant_client.close()
             self._qdrant_client = None
+
+        if self._neo4j_driver is not None:
+            await self._neo4j_driver.close()
+            self._neo4j_driver = None
 
     async def __aenter__(self) -> ConnectionManager:
         await self.initialize()
@@ -162,3 +188,8 @@ class ConnectionManager:
     def object_store(self) -> BaseObjectStore | None:
         """Return the object store if enabled, else None."""
         return self._object_store
+
+    @property
+    def neo4j_driver(self) -> AsyncDriver | None:
+        """Return the Neo4j async driver, or None when disabled or unavailable."""
+        return self._neo4j_driver

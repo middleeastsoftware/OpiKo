@@ -242,6 +242,7 @@ def create_app() -> FastAPI:
     # -- Routers --
 
     from opiko.api.routers import (
+        chat,
         collection_settings,
         credentials,
         evaluate,
@@ -256,6 +257,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, tags=["health"])
     app.include_router(ingest.router, prefix="/ingest", tags=["ingest"])
     app.include_router(retrieve.router, prefix="/retrieve", tags=["retrieve"])
+    app.include_router(chat.router, prefix="/retrieve", tags=["retrieve"])
     app.include_router(evaluate.router, prefix="/evaluate", tags=["evaluate"])
     app.include_router(credentials.router, prefix="/credentials", tags=["credentials"])
     app.include_router(settings.router, prefix="/settings", tags=["settings"])

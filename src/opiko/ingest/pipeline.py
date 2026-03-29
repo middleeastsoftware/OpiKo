@@ -46,6 +46,7 @@ class IngestPipeline:
         doc_repo: PgDocumentRepo,
         job_repo: PgJobRepo,
         settings: OpiKoSettings,
+        post_ingest_hooks: list | None = None,
     ) -> None:
         self._registry = registry
         self._default_chunker = chunker
@@ -54,6 +55,7 @@ class IngestPipeline:
         self._job_repo = job_repo
         self._settings = settings
         self._cancelled = False
+        self._post_ingest_hooks: list = post_ingest_hooks or []
 
     def cancel(self) -> None:
         """Signal the pipeline to stop processing new documents."""
@@ -250,6 +252,15 @@ class IngestPipeline:
 
         return [source]
 
+    async def _run_hook_safe(
+        self, hook, source: str, content: str, report: IngestReport | None,
+    ) -> None:
+        """Run a single post-ingest hook, catching all exceptions."""
+        try:
+            await hook(source, content, report)
+        except Exception:
+            logger.exception("Post-ingest hook failed for source={src}", src=source)
+
     async def _process_source(
         self,
         source: str,
@@ -325,6 +336,15 @@ class IngestPipeline:
                 doc.id,
                 DocumentStatus.completed,
             )
+
+            if self._post_ingest_hooks:
+                await asyncio.gather(
+                    *[
+                        self._run_hook_safe(hook, source, doc.content, None)
+                        for hook in self._post_ingest_hooks
+                    ],
+                    return_exceptions=True,
+                )
 
             logger.info(
                 "Ingested {source} ({chunks} chunks)",

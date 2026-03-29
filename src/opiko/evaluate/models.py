@@ -42,6 +42,8 @@ class EvalRequest(BaseModel):
     refine_log_id: uuid.UUID | None = None
     ground_truth: str | None = None
     metadata: dict[str, Any] | None = None
+    query_graph_context: str | None = None
+    chunk_graph_contexts: dict[str, str] | None = None
 
 
 class MetricScore(BaseModel):

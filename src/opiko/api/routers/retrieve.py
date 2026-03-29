@@ -11,12 +11,14 @@ from loguru import logger
 
 from opiko.api.deps import (
     ConnDep,
+    GraphEnricherDep,
     PreRetrieveDep,
     RefineDep,
     RouterDep,
     SettingsDep,
     get_search_engine_or_hybrid,
 )
+from opiko.graph.models import GraphMode
 from opiko.api.schemas import (
     ErrorResponse,
     RouteDecisionSchema,
@@ -73,6 +75,7 @@ async def search(
     refine_pipeline: RefineDep,
     pre_retrieve: PreRetrieveDep,
     query_router: RouterDep,
+    graph_enricher: GraphEnricherDep,
     request: Request,
     settings: SettingsDep,
 ) -> SearchResultResponse:
@@ -193,6 +196,7 @@ async def search(
                         collection=first_resp.collection,
                         top_k=effective_top_k,
                         score_threshold=first_resp.score_threshold,
+                        query_graph_context=None,
                     )
 
                 # Single rewritten query
@@ -218,6 +222,21 @@ async def search(
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Search request timed out") from exc
 
+    # Graph enrichment — runs after vector search, before refine
+    graph_output = None
+    if graph_enricher is not None and response.results:
+        try:
+            mode = GraphMode(body.graph_mode) if body.graph_mode else None
+            graph_output = await graph_enricher.enrich(
+                query=body.query,
+                results=list(response.results),
+                mode=mode,
+            )
+        except Exception:
+            logger.opt(exception=True).warning(
+                "GraphEnricher failed — continuing without graph context"
+            )
+
     # Run refine pipeline (filter + rerank) on raw search results
     if response.results:
         try:
@@ -229,6 +248,9 @@ async def search(
             # Build refined result items using reranked order and scores
             refined_items: list[SearchResultItem] = []
             for rc in refine_result.ranked_chunks:
+                chunk_graph_ctx = None
+                if graph_output and graph_output.chunk_graph_contexts:
+                    chunk_graph_ctx = graph_output.chunk_graph_contexts.get(str(rc.chunk_id))
                 refined_items.append(
                     SearchResultItem(
                         chunk_id=rc.chunk_id,
@@ -245,6 +267,7 @@ async def search(
                         summary=rc.summary,
                         entities=rc.entities,
                         keywords=rc.keywords,
+                        graph_context=chunk_graph_ctx,
                     )
                 )
 
@@ -259,6 +282,7 @@ async def search(
                 collection=response.collection,
                 top_k=response.top_k,
                 score_threshold=response.score_threshold,
+                query_graph_context=graph_output.query_graph_context if graph_output else None,
             )
         except Exception:
             logger.opt(exception=True).warning(
@@ -269,6 +293,7 @@ async def search(
         **response.model_dump(),
         original_query=original_query,
         route_decision=route_decision_schema,
+        query_graph_context=graph_output.query_graph_context if graph_output else None,
     )
 
 

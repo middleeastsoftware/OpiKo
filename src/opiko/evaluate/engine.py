@@ -63,6 +63,16 @@ class EvalEngine:
 
             # Run RAGAS metrics
             contexts = [c.content for c in request.context_chunks]
+
+            if request.query_graph_context and request.query_graph_context.strip():
+                contexts.append(f"[Knowledge Graph Context]\n{request.query_graph_context}")
+
+            if request.chunk_graph_contexts:
+                for chunk in request.context_chunks:
+                    ctx = request.chunk_graph_contexts.get(str(chunk.chunk_id))
+                    if ctx and ctx.strip():
+                        contexts.append(f"[Graph Context — chunk {chunk.chunk_id}]\n{ctx}")
+
             ragas_scores = await self._ragas.evaluate_all(
                 request.query_text,
                 request.answer,

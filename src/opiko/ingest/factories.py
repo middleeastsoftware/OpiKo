@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from loguru import logger
+
 if TYPE_CHECKING:
     from opiko.ingest.db.connections import ConnectionManager
     from opiko.ingest.pipeline import IngestPipeline
@@ -47,6 +49,22 @@ async def build_ingest_pipeline(
     registry = create_default_registry()
     chunker = get_chunker(settings=settings)
 
+    post_ingest_hooks: list = []
+    if (
+        getattr(settings, "graph_enricher_enabled", False)
+        and getattr(settings, "kg_api_base_url", "")
+        and getattr(settings, "kg_api_key", "")
+    ):
+        from opiko.graph.hook import KnowledgeGraphIngestHook
+
+        post_ingest_hooks.append(
+            KnowledgeGraphIngestHook(
+                kg_api_base_url=settings.kg_api_base_url,
+                kg_api_key=settings.kg_api_key,
+            )
+        )
+        logger.info("Knowledge Graph ingest hook registered")
+
     return _IngestPipeline(
         registry=registry,
         chunker=chunker,
@@ -54,4 +72,5 @@ async def build_ingest_pipeline(
         doc_repo=doc_repo,
         job_repo=job_repo,
         settings=settings,
+        post_ingest_hooks=post_ingest_hooks,
     )

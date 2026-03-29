@@ -48,6 +48,9 @@ class HealthChecker:
         obj_health = await self.check_object_store()
         if obj_health is not None:
             results.append(obj_health)
+        neo4j_health = await self.check_neo4j()
+        if neo4j_health is not None:
+            results.append(neo4j_health)
         return HealthReport(stores=results)
 
     async def check_pg(self) -> StoreHealth:
@@ -113,6 +116,27 @@ class HealthChecker:
             elapsed = (time.perf_counter() - start) * 1000
             return StoreHealth(
                 name="object_store",
+                healthy=False,
+                latency_ms=elapsed,
+                error=str(exc),
+            )
+
+    async def check_neo4j(self) -> StoreHealth | None:
+        """Check Neo4j health. Returns None when disabled or driver unavailable."""
+        driver = self._conn.neo4j_driver
+        if driver is None:
+            return None
+        start = time.perf_counter()
+        try:
+            async with driver.session() as session:
+                result = await session.run("RETURN 1 AS ok")
+                await result.single()
+            elapsed = (time.perf_counter() - start) * 1000
+            return StoreHealth(name="neo4j", healthy=True, latency_ms=elapsed)
+        except Exception as exc:
+            elapsed = (time.perf_counter() - start) * 1000
+            return StoreHealth(
+                name="neo4j",
                 healthy=False,
                 latency_ms=elapsed,
                 error=str(exc),
