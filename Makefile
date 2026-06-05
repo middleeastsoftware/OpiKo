@@ -1,17 +1,21 @@
+# Use the project venv's binaries directly so recipes can call
+# opiko / alembic / pytest / ruff / mypy without a `uv run` prefix.
+export PATH := $(CURDIR)/.venv/bin:$(PATH)
+
 .PHONY: dev test test-cov lint lint-fix typecheck docker-up docker-down garage-init migrate migrate-create health validate reset serve pre-commit
 
 dev:
 	uv sync
 
 test:
-	uv run pytest
+	pytest
 
 lint:
-	uv run ruff check src/ tests/
-	uv run ruff format --check src/ tests/
+	ruff check src/ tests/
+	ruff format --check src/ tests/
 
 typecheck:
-	uv run mypy src/
+	mypy src/
 
 docker-up:
 	docker compose up -d
@@ -38,30 +42,30 @@ garage-init:
 	@echo "  docker compose exec garage /garage key info opiko"
 
 migrate:
-	uv run alembic upgrade head
+	alembic upgrade head
 
 migrate-create:
 	@read -p "Migration message: " msg; \
-	uv run alembic revision --autogenerate -m "$$msg"
+	alembic revision --autogenerate -m "$$msg"
 
 health:
-	uv run opiko health
+	opiko health
 
 validate:
-	uv run opiko ingest validate
+	opiko ingest validate
 
 reset:
-	uv run opiko ingest reset --confirm
+	opiko ingest reset --confirm
 
 serve:
-	uv run opiko serve
+	opiko serve
 
 test-cov:
-	uv run pytest --cov=src/opiko --cov-report=html --cov-report=term-missing
+	pytest --cov=src/opiko --cov-report=html --cov-report=term-missing
 	@echo "Coverage report: open htmlcov/index.html"
 
 lint-fix:
-	uv run ruff check --fix src/ tests/
-	uv run ruff format src/ tests/
+	ruff check --fix src/ tests/
+	ruff format src/ tests/
 
 pre-commit: lint typecheck test

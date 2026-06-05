@@ -77,6 +77,27 @@ services:
         limits:
           memory: 256M
 
+  garage-webui:
+    image: khairul169/garage-webui:1.1.0
+    container_name: opiko-garage-webui
+    restart: unless-stopped
+    depends_on:
+      - garage
+    ports:
+      - "3909:3909"
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+    environment:
+      # Admin API lives on :3902 in our garage.toml (their default is :3903)
+      API_BASE_URL: "http://garage:3902"
+      API_ADMIN_KEY: "opiko-admin-token"
+      S3_ENDPOINT_URL: "http://garage:3900"
+      S3_REGION: "garage"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
 volumes:
   pgdata:
   mongodata:
