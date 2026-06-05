@@ -25,7 +25,7 @@ class PolarQuant:
 
         # Precompute Lloyd-Max centroids and boundaries
         centroids, boundaries = compute_codebook(bits, dimension)
-        self._centroids = centroids.astype(np.float32)
+        self._centroids: np.ndarray = centroids.astype(np.float32)
         self._boundaries = boundaries  # keep float64 for np.digitize precision
 
     def encode(self, vectors: np.ndarray) -> np.ndarray:

@@ -41,7 +41,7 @@ class QuantizedVector:
         codes = np.frombuffer(data[4:code_end], dtype=np.uint8).copy()
         sign_packed = np.frombuffer(data[code_end:], dtype=np.uint8)
         sign_bits = np.unpackbits(sign_packed)[:dimension]
-        signs = sign_bits.astype(np.int8) * 2 - 1
+        signs: np.ndarray = sign_bits.astype(np.int8) * 2 - 1
         return cls(mse_codes=codes, qjl_signs=signs, residual_norm=norm)
 
 
