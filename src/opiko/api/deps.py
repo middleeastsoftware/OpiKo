@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from opiko.ingest.jobs.enrich_job import EnrichJob
     from opiko.ingest.pipeline import IngestPipeline
     from opiko.ingest.upload import UploadHandler
+    from opiko.pipeline.repositories.mongo_trace import MongoTraceRepo
+    from opiko.pipeline.repositories.pg_run import PgPipelineRunRepo
+    from opiko.pipeline.runner import PipelineRunner
     from opiko.pre_retrieve.pipeline import PreRetrievePipeline
     from opiko.refine.pipeline import RefinePipeline
     from opiko.retrieve.engine import SearchEngine
@@ -74,7 +77,10 @@ async def get_search_engine(
     from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
     from opiko.ingest.repositories.pg_chunk import PgChunkRepo
     from opiko.ingest.repositories.pg_document import PgDocumentRepo
-    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+    from opiko.ingest.repositories.vector_store import (
+        BaseVectorStore,
+        QdrantVectorStore,
+    )
     from opiko.retrieve.embeddings import get_query_embedder
     from opiko.retrieve.engine import SearchEngine as _SearchEngine
     from opiko.retrieve.filters import FilterBuilder
@@ -86,7 +92,7 @@ async def get_search_engine(
     chunk_repo = PgChunkRepo(conn.pg_session_factory)
     metadata_repo = MongoMetadataRepo(conn.mongo_db)
     enrichment_repo = MongoEnrichmentRepo(conn.mongo_db)
-    vector_store = QdrantVectorStore(conn.qdrant_client)
+    vector_store: BaseVectorStore = QdrantVectorStore(conn.qdrant_client)
 
     if settings.quantize_enabled:
         from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
@@ -167,11 +173,14 @@ async def get_embed_job(
     from opiko.ingest.jobs.embed_job import EmbedJob as _EmbedJob
     from opiko.ingest.repositories.pg_chunk import PgChunkRepo
     from opiko.ingest.repositories.pg_document import PgDocumentRepo
-    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+    from opiko.ingest.repositories.vector_store import (
+        BaseVectorStore,
+        QdrantVectorStore,
+    )
 
     chunk_repo = PgChunkRepo(conn.pg_session_factory)
     doc_repo = PgDocumentRepo(conn.pg_session_factory)
-    vector_store = QdrantVectorStore(conn.qdrant_client)
+    vector_store: BaseVectorStore = QdrantVectorStore(conn.qdrant_client)
 
     if settings.quantize_enabled:
         from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
@@ -292,7 +301,9 @@ async def get_pre_retrieve_pipeline(
     return _PreRetrievePipeline(transformer)
 
 
-PreRetrieveDep = Annotated["PreRetrievePipeline | None", Depends(get_pre_retrieve_pipeline)]
+PreRetrieveDep = Annotated[
+    "PreRetrievePipeline | None", Depends(get_pre_retrieve_pipeline)
+]
 
 
 async def get_query_router(
@@ -310,3 +321,33 @@ async def get_query_router(
 
 
 RouterDep = Annotated["BaseRouter | None", Depends(get_query_router)]
+
+
+async def get_pipeline_runner(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> PipelineRunner:
+    """Build a PipelineRunner wired to shared connections."""
+    from opiko.pipeline.factory import get_pipeline_runner as _build_runner
+
+    return await _build_runner(conn, settings, resolver)
+
+
+def get_pipeline_run_repo(conn: ConnDep) -> PgPipelineRunRepo:
+    """Build a PgPipelineRunRepo over the shared PG session factory."""
+    from opiko.pipeline.repositories.pg_run import PgPipelineRunRepo
+
+    return PgPipelineRunRepo(conn.pg_session_factory)
+
+
+def get_pipeline_trace_repo(conn: ConnDep) -> MongoTraceRepo:
+    """Build a MongoTraceRepo over the shared Mongo database."""
+    from opiko.pipeline.repositories.mongo_trace import MongoTraceRepo
+
+    return MongoTraceRepo(conn.mongo_db)
+
+
+PipelineRunnerDep = Annotated["PipelineRunner", Depends(get_pipeline_runner)]
+PipelineRunRepoDep = Annotated["PgPipelineRunRepo", Depends(get_pipeline_run_repo)]
+PipelineTraceRepoDep = Annotated["MongoTraceRepo", Depends(get_pipeline_trace_repo)]

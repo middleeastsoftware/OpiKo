@@ -238,8 +238,10 @@ class TestProviderBaseUrlRegistry:
     def test_ollama_maps_to_settings_field(self) -> None:
         assert PROVIDER_BASE_URL_REGISTRY["ollama"] == "ollama_api_base"
 
-    def test_openai_has_no_base_url(self) -> None:
-        assert PROVIDER_BASE_URL_REGISTRY["openai"] is None
+    def test_openai_maps_to_base_url_override(self) -> None:
+        # openai supports a base-URL override (gateway / proxy) via
+        # OPIKO_OPENAI_API_BASE.
+        assert PROVIDER_BASE_URL_REGISTRY["openai"] == "openai_api_base"
 
 
 # ---------------------------------------------------------------------------

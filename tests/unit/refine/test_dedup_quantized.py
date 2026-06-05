@@ -1,8 +1,8 @@
 """Test SemanticDedup with TurboQuant acceleration."""
+
 import uuid
 
 import numpy as np
-import pytest
 
 from opiko.refine.filters.dedup import SemanticDedup
 from opiko.retrieve.models import EnrichedResult

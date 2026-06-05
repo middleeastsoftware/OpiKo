@@ -1,6 +1,8 @@
 """Lloyd-Max codebook generation for Beta-distributed coordinates."""
+
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import lru_cache
 
 import numpy as np
@@ -18,7 +20,7 @@ def beta_pdf(x: np.ndarray, d: int) -> np.ndarray:
 
 
 def _lloyd_max(
-    pdf_func: callable,
+    pdf_func: Callable[[np.ndarray], np.ndarray],
     n_centroids: int,
     x_min: float,
     x_max: float,
@@ -38,7 +40,9 @@ def _lloyd_max(
         bin_idx = np.searchsorted(boundaries, x_grid)
         # Accumulate weighted sums and totals per bin
         totals = np.bincount(bin_idx, weights=pdf_grid, minlength=n_centroids)
-        weighted_sums = np.bincount(bin_idx, weights=weighted_grid, minlength=n_centroids)
+        weighted_sums = np.bincount(
+            bin_idx, weights=weighted_grid, minlength=n_centroids
+        )
         safe_totals = np.where(totals > 1e-15, totals, 1.0)
         new_centroids = np.where(totals > 1e-15, weighted_sums / safe_totals, centroids)
 

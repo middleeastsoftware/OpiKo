@@ -92,8 +92,7 @@ class ResultHydrator:
 
         # Parent expansion: attach parent chunk content when enabled
         parent_expansion = (
-            self._settings is not None
-            and self._settings.retrieve_parent_expansion
+            self._settings is not None and self._settings.retrieve_parent_expansion
         )
         if parent_expansion and results:
             results = await self._expand_parents(results, pg_by_id)
@@ -119,9 +118,7 @@ class ResultHydrator:
 
         with tracer.start_as_current_span("retrieve.hydrate.parent_expand") as span:
             span.set_attribute("parent_count", len(parent_ids))
-            parent_content = await self._chunk_repo.get_parents(
-                list(parent_ids)
-            )
+            parent_content = await self._chunk_repo.get_parents(list(parent_ids))
 
         expanded: list[EnrichedResult] = []
         for result in results:
@@ -129,18 +126,14 @@ class ResultHydrator:
             pid = pg_row.get("parent_id") if pg_row else None
             if pid is not None and pid in parent_content:
                 expanded.append(
-                    result.model_copy(
-                        update={"parent_content": parent_content[pid]}
-                    )
+                    result.model_copy(update={"parent_content": parent_content[pid]})
                 )
             else:
                 expanded.append(result)
 
         return expanded
 
-    async def _fetch_pg(
-        self, chunk_ids: list[uuid.UUID]
-    ) -> list[dict[str, Any]]:
+    async def _fetch_pg(self, chunk_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
         with tracer.start_as_current_span("retrieve.hydrate.pg_fetch") as span:
             span.set_attribute("chunk_count", len(chunk_ids))
             return await self._chunk_repo.get_by_ids_with_documents(chunk_ids)

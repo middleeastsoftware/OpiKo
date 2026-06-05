@@ -9,13 +9,14 @@ from opiko.shared.config import OpiKoSettings
 
 if TYPE_CHECKING:
     from opiko.shared.credentials import CredentialResolver
+    from opiko.shared.settings_resolver import SettingsResolver
 
 _SUPPORTED_RERANKER_PROVIDERS = ["cohere", "cross_encoder", "llm"]
 
 
 async def get_reranker(
     provider: str,
-    settings: OpiKoSettings,
+    settings: OpiKoSettings | SettingsResolver,
     resolver: CredentialResolver | None = None,
     **kwargs: object,
 ) -> BaseReranker | None:
@@ -54,6 +55,7 @@ async def get_reranker(
         # Skip reranker if no API key is configured
         if not api_key:
             import logging
+
             logging.getLogger("opiko.refine.rerankers.factory").warning(
                 "Cohere reranker skipped: no API key configured. "
                 "Set COHERE_API_KEY or configure a rerank credential."

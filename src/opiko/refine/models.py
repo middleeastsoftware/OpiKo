@@ -4,7 +4,21 @@ from __future__ import annotations
 
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DroppedChunk(BaseModel):
+    """A chunk removed by the refine pipeline, with the reason it was dropped.
+
+    ``reason`` is a canonical string naming the step that removed the chunk:
+    ``"min_length"``, ``"hash_dedup"``, ``"semantic_dedup"``, ``"score"``,
+    or ``"top_n"``.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    chunk_id: uuid.UUID
+    reason: str
 
 
 class RerankStage(BaseModel):
@@ -76,6 +90,13 @@ class RefineResult(BaseModel):
     steps_applied: list[str]
     ranked_chunks: list[RankedChunk]
     latency_ms: float
+    dropped: list[DroppedChunk] = Field(default_factory=list)
 
 
-__all__ = ["RankedChunk", "RefineConfig", "RefineResult", "RerankStage"]
+__all__ = [
+    "DroppedChunk",
+    "RankedChunk",
+    "RefineConfig",
+    "RefineResult",
+    "RerankStage",
+]

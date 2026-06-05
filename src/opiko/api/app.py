@@ -6,7 +6,7 @@ import uuid as _uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 
@@ -80,6 +80,12 @@ TAG_METADATA = [
         "description": (
             "RAG response quality evaluation — RAGAS metrics, "
             "citation accuracy, feedback routing, and evaluation history."
+        ),
+    },
+    {
+        "name": "pipeline",
+        "description": (
+            "Run the retrieval pipeline end-to-end and inspect per-stage traces."
         ),
     },
     {
@@ -177,7 +183,10 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        allow_credentials=True,
+        # Wildcard origins + credentials is rejected by browsers (CORS spec).
+        # OpiKo uses no cookie auth and the SPA calls via a same-origin proxy,
+        # so credentials aren't needed; keeping this False makes "*" valid.
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -239,6 +248,26 @@ def create_app() -> FastAPI:
             },
         )
 
+    # -- Root & meta routes --
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict[str, str | None]:
+        """Service descriptor with discovery links — avoids a bare 404 at /."""
+        return {
+            "name": app.title,
+            "version": app.version,
+            "status": "ok",
+            "docs": app.docs_url,
+            "redoc": app.redoc_url,
+            "openapi": app.openapi_url,
+            "health": "/health",
+        }
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        """Silence the browser's automatic favicon request (no asset bundled)."""
+        return Response(status_code=204)
+
     # -- Routers --
 
     from opiko.api.routers import (
@@ -247,6 +276,7 @@ def create_app() -> FastAPI:
         evaluate,
         health,
         ingest,
+        pipeline,
         retrieve,
         settings,
         settings_overrides,
@@ -257,6 +287,7 @@ def create_app() -> FastAPI:
     app.include_router(ingest.router, prefix="/ingest", tags=["ingest"])
     app.include_router(retrieve.router, prefix="/retrieve", tags=["retrieve"])
     app.include_router(evaluate.router, prefix="/evaluate", tags=["evaluate"])
+    app.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
     app.include_router(credentials.router, prefix="/credentials", tags=["credentials"])
     app.include_router(settings.router, prefix="/settings", tags=["settings"])
     app.include_router(

@@ -15,7 +15,13 @@ from opiko.refine.filters.dedup import HashDedup, SemanticDedup
 from opiko.refine.filters.entity_boost import EntityBooster
 from opiko.refine.filters.merge import AdjacentMerger
 from opiko.refine.filters.quality import MinLengthFilter
-from opiko.refine.models import RankedChunk, RefineConfig, RefineResult, RerankStage
+from opiko.refine.models import (
+    DroppedChunk,
+    RankedChunk,
+    RefineConfig,
+    RefineResult,
+    RerankStage,
+)
 from opiko.refine.rerankers.base import BaseReranker
 from opiko.refine.rerankers.factory import get_reranker
 from opiko.retrieve.models import EnrichedResult
@@ -121,6 +127,7 @@ class RefinePipeline:
         start = time.perf_counter()
         cfg = self._build_config(config)
         steps_applied: list[str] = []
+        dropped: list[DroppedChunk] = []
         working = list(chunks)
 
         with tracer.start_as_current_span("refine.pipeline") as span:
@@ -131,19 +138,22 @@ class RefinePipeline:
             # ---- Step 1: Quality filters ----
             if cfg.filter_enabled:
                 min_len = MinLengthFilter(cfg.min_chunk_length)
-                working = min_len(working)
+                working, min_len_dropped = min_len.apply(working)
+                dropped.extend(min_len_dropped)
                 steps_applied.append("min_length_filter")
 
             # ---- Step 2: Hash dedup ----
             if cfg.filter_enabled and cfg.dedup_hash:
                 hash_dedup = HashDedup()
-                working = hash_dedup(working)
+                working, hash_dropped = hash_dedup.apply(working)
+                dropped.extend(hash_dropped)
                 steps_applied.append("hash_dedup")
 
             # ---- Step 3: Semantic dedup ----
             if cfg.filter_enabled and cfg.dedup_semantic:
                 sem_dedup = SemanticDedup(threshold=cfg.dedup_threshold)
-                working = sem_dedup(working)
+                working, sem_dropped = sem_dedup.apply(working)
+                dropped.extend(sem_dropped)
                 steps_applied.append("semantic_dedup")
 
             # ---- Step 4: Adjacent merge ----
@@ -185,9 +195,7 @@ class RefinePipeline:
                     rerank_scores = {
                         chunk.chunk_id: score for chunk, score in scored_pairs
                     }
-                    steps_applied.append(
-                        f"rerank:{stage.provider}:{stage.top_n}"
-                    )
+                    steps_applied.append(f"rerank:{stage.provider}:{stage.top_n}")
             elif cfg.rerank_enabled and working:
                 reranker = await self._build_reranker(cfg)
                 if reranker is not None:
@@ -206,12 +214,17 @@ class RefinePipeline:
                     rerank_scores = {
                         chunk.chunk_id: score for chunk, score in scored_pairs
                     }
-                    steps_applied.append(
-                        f"rerank:{cfg.rerank_provider or self._settings.refine_rerank_provider}"
+                    provider = (
+                        cfg.rerank_provider or self._settings.refine_rerank_provider
                     )
+                    steps_applied.append(f"rerank:{provider}")
 
             # ---- Step 7: Top-N cut ----
             if not cfg.rerank_stages:
+                cut = working[cfg.top_n :]
+                dropped.extend(
+                    DroppedChunk(chunk_id=c.chunk_id, reason="top_n") for c in cut
+                )
                 working = working[: cfg.top_n]
             steps_applied.append(f"top_n:{cfg.top_n}")
 
@@ -257,9 +270,7 @@ class RefinePipeline:
 
                 compressed: list[RankedChunk] = []
                 for rc in ranked_chunks:
-                    compressed_text = await compressor.compress(
-                        query_text, rc.content
-                    )
+                    compressed_text = await compressor.compress(query_text, rc.content)
                     compressed.append(
                         rc.model_copy(
                             update={
@@ -282,6 +293,7 @@ class RefinePipeline:
                 steps_applied=steps_applied,
                 ranked_chunks=ranked_chunks,
                 latency_ms=elapsed,
+                dropped=dropped,
             )
 
             logger.info(

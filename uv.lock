@@ -1317,6 +1317,21 @@ wheels = [
 ]
 
 [[package]]
+name = "keybert"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "rich" },
+    { name = "scikit-learn" },
+    { name = "sentence-transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b7/a8/a73003cc0f6a606eb30c9e19a85b5a89bef076e9adcb642aed29e47c693c/keybert-0.9.0.tar.gz", hash = "sha256:eec8ebd37d3d9fa238d7075e727adb993de4f3ed67c94112840e4cc0e55d7657", size = 32235, upload-time = "2025-02-07T08:45:13.187Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/82/07/e2f42a8ec3ff1935debbf2a5255570d22033fca3fe3180d5af99a6c9ee8c/keybert-0.9.0-py3-none-any.whl", hash = "sha256:afa2f300a72f69d279e4482bc85d8b34493b119876dc0818cb4f260466285b36", size = 41364, upload-time = "2025-02-07T08:45:08.093Z" },
+]
+
+[[package]]
 name = "keyring"
 version = "25.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2267,6 +2282,7 @@ dependencies = [
     { name = "fastmcp" },
     { name = "flatbuffers" },
     { name = "httpx" },
+    { name = "keybert" },
     { name = "litellm" },
     { name = "loguru" },
     { name = "motor" },
@@ -2324,6 +2340,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=2.0,<4.0" },
     { name = "flatbuffers", specifier = ">=25.12.19,<26.0" },
     { name = "httpx", specifier = ">=0.26,<1.0" },
+    { name = "keybert", specifier = ">=0.9.0" },
     { name = "litellm", specifier = ">=1.40,<2.0" },
     { name = "loguru", specifier = ">=0.7,<1.0" },
     { name = "motor", specifier = ">=3.3,<4.0" },

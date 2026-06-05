@@ -17,7 +17,6 @@ from opiko.evaluate.models import (
     EvalRequest,
     EvalResult,
     EvalSummary,
-    MetricScore,
 )
 from opiko.shared.config import OpiKoSettings
 from opiko.shared.settings_resolver import SettingsResolver
@@ -70,19 +69,14 @@ class EvalEngine:
                 request.ground_truth,
             )
 
-            # Run citation metric
-            if request.citations:
-                citation_score = await self._citation.evaluate(
-                    request.answer,
-                    request.citations,
-                    request.context_chunks,
-                )
-            else:
-                citation_score = MetricScore(
-                    name="citation_accuracy",
-                    score=0.0,
-                    reason="No citations provided",
-                )
+            # Run citation metric. The metric derives [N] markers from the
+            # answer itself, so it runs even when no explicit citations were
+            # supplied on the request.
+            citation_score = await self._citation.evaluate(
+                request.answer,
+                request.citations,
+                request.context_chunks,
+            )
 
             # Collect all metrics
             all_metrics = [*list(ragas_scores), citation_score]

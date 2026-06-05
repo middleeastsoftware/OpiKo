@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 
@@ -34,6 +35,7 @@ class LiteLLMClient(BaseLLMClient):
         max_tokens: int = 1000,
         api_key: str | None = None,
         api_base: str | None = None,
+        timeout: float | None = None,
         **kwargs: object,
     ) -> None:
         self._model = model
@@ -41,6 +43,7 @@ class LiteLLMClient(BaseLLMClient):
         self._max_tokens = max_tokens
         self._api_key = api_key
         self._api_base = api_base
+        self._timeout = timeout
         self._extra = kwargs
 
     def _infer_provider(self) -> str:
@@ -70,9 +73,20 @@ class LiteLLMClient(BaseLLMClient):
                 kwargs["api_key"] = self._api_key
             if self._api_base:
                 kwargs["api_base"] = self._api_base
+            if self._timeout is not None:
+                # Bound the per-attempt HTTP request.
+                kwargs["timeout"] = self._timeout
             kwargs.update(overrides)
 
-            response = await litellm.acompletion(**kwargs)
+            # Hard wall-clock cap. The OpenAI SDK retries timeouts internally
+            # (default max_retries=2), so the per-attempt `timeout` above can
+            # amplify to ~3x. asyncio.wait_for bounds the TOTAL time regardless
+            # of retries; on breach the enhancement stage degrades gracefully.
+            call = litellm.acompletion(**kwargs)
+            if self._timeout is not None:
+                response = await asyncio.wait_for(call, timeout=self._timeout)
+            else:
+                response = await call
             content = response.choices[0].message.content or ""
 
             span.set_attribute(

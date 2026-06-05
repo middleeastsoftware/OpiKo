@@ -1,4 +1,5 @@
 """Tests for PolarQuant random rotation + scalar quantization."""
+
 import numpy as np
 import pytest
 

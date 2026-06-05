@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 
 from opiko.refine.filters.entity_boost import EntityBooster
@@ -30,7 +28,7 @@ class TestEntityBooster:
         result = booster([c1, c2])
 
         # c1 should be boosted (has "Python" entity matching "python" query word)
-        boosted_c1 = [r for r in result if "Python" in r.content][0]
+        boosted_c1 = next(r for r in result if "Python" in r.content)
         assert boosted_c1.score > 0.5
 
         # c1 should now rank higher than c2 due to boost
@@ -95,7 +93,9 @@ class TestEntityBooster:
         """Results are sorted by boosted score descending."""
         c1 = make_enriched_result(content="A.", score=0.3, entities=["Python"])
         c2 = make_enriched_result(content="B.", score=0.8, entities=None)
-        c3 = make_enriched_result(content="C.", score=0.5, entities=["Python", "FastAPI"])
+        c3 = make_enriched_result(
+            content="C.", score=0.5, entities=["Python", "FastAPI"]
+        )
 
         booster = EntityBooster("Python FastAPI", boost_weight=0.2)
         result = booster([c1, c2, c3])

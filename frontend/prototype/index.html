@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpiKo · Signal Inspector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   OpiKo — Signal Inspector
+   Aesthetic: telemetry / oscilloscope instrument console.
+   A query is a signal that travels the pipeline. Modules light
+   up as the pulse passes. Dominant charcoal, sparing acid-lime.
+   ============================================================ */
+
+:root{
+  --bg:#0a0b0c; --bg2:#0d0f10; --panel:#111314; --panel2:#15181a;
+  --line:rgba(233,230,225,.09); --line2:rgba(233,230,225,.16);
+  --ink:#e9e6df; --dim:#8b8b81; --faint:#5d5e58;
+  --signal:#c6f24e;            /* the one accent — used sparingly */
+  --signal-dim:#7e9a2e;
+  --amber:#f2b14e; --danger:#ff5f5a; --cyan:#5ad0d0;
+  --radius:13px; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --sans:'IBM Plex Sans',system-ui,sans-serif;
+  --glow:0 0 0 1px rgba(198,242,78,.0), 0 0 24px -6px rgba(198,242,78,.55);
+}
+:root[data-theme="light"]{
+  --bg:#efece3; --bg2:#e9e5da; --panel:#f6f3ea; --panel2:#fbf9f2;
+  --line:rgba(20,18,12,.10); --line2:rgba(20,18,12,.20);
+  --ink:#17150f; --dim:#6c6a5e; --faint:#9a988b;
+  --signal:#5f7d12; --signal-dim:#7e9a2e; --amber:#a9711a; --danger:#c23b34;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--sans);
+  -webkit-font-smoothing:antialiased; letter-spacing:.1px;
+  background-image:
+    radial-gradient(1200px 600px at 78% -10%, rgba(198,242,78,.05), transparent 60%),
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size:auto, 44px 44px, 44px 44px;
+  background-position:0 0, -1px -1px, -1px -1px;
+}
+/* grain overlay */
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.035; z-index:9;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+.mono{font-family:var(--mono)}
+.shell{max-width:1140px; margin:0 auto; padding:0 28px}
+
+/* ---------- top bar ---------- */
+header{position:sticky; top:0; z-index:10; backdrop-filter:blur(8px);
+  background:linear-gradient(var(--bg), rgba(10,11,12,.55)); border-bottom:1px solid var(--line)}
+.bar{display:flex; align-items:center; gap:22px; height:62px}
+.brand{display:flex; align-items:center; gap:11px; font-family:var(--mono); font-weight:600; letter-spacing:1px}
+.brand .mark{width:13px; height:13px; border-radius:50%; background:var(--signal);
+  box-shadow:0 0 0 4px rgba(198,242,78,.12), 0 0 18px var(--signal); animation:beat 2.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.78);opacity:.7}}
+.brand small{color:var(--faint); font-weight:400; letter-spacing:2px; font-size:10px; margin-left:2px}
+nav{display:flex; gap:3px; margin-left:8px}
+nav a{font-family:var(--mono); font-size:12px; color:var(--dim); text-decoration:none;
+  padding:7px 12px; border-radius:8px; letter-spacing:.3px}
+nav a.on{color:var(--ink); background:var(--panel); border:1px solid var(--line)}
+nav a:hover{color:var(--ink)}
+.spacer{flex:1}
+.health{display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:11px;
+  color:var(--dim); padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel)}
+.health .d{width:7px;height:7px;border-radius:50%;background:var(--signal);box-shadow:0 0 8px var(--signal)}
+.health .d.warn{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.tg{font-family:var(--mono);font-size:11px;color:var(--dim);background:var(--panel);
+  border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer}
+.tg:hover{color:var(--ink);border-color:var(--line2)}
+
+/* ---------- query console ---------- */
+.console{margin:30px 0 14px; border:1px solid var(--line); border-radius:var(--radius);
+  background:linear-gradient(180deg,var(--panel2),var(--panel)); overflow:hidden}
+.console .head{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line)}
+.console .head b{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--dim);font-weight:600;text-transform:uppercase}
+.console .head .id{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.qrow{display:flex; gap:12px; align-items:center; padding:16px 18px}
+.qfield{flex:1; display:flex; align-items:center; gap:11px; background:var(--bg2);
+  border:1px solid var(--line); border-radius:10px; padding:0 14px}
+.qfield .ic{color:var(--signal); font-family:var(--mono); font-size:14px}
+.qfield input{flex:1; background:none; border:0; outline:0; color:var(--ink);
+  font-family:var(--mono); font-size:14.5px; padding:14px 0; letter-spacing:.2px}
+.qfield input::placeholder{color:var(--faint)}
+.qfield:focus-within{border-color:var(--signal-dim); box-shadow:0 0 0 3px rgba(198,242,78,.08)}
+.ctrl{display:flex;gap:8px;align-items:center;padding:0 18px 16px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:11px;color:var(--dim);background:var(--bg2);
+  border:1px solid var(--line);border-radius:8px;padding:8px 11px;display:flex;gap:8px;align-items:center}
+.chip b{color:var(--ink);font-weight:600}
+.chip.t{cursor:pointer;user-select:none}
+.chip.t .sw{width:26px;height:15px;border-radius:999px;background:var(--line2);position:relative;transition:.2s}
+.chip.t .sw::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--faint);transition:.2s}
+.chip.t.on .sw{background:var(--signal-dim)}
+.chip.t.on .sw::after{left:13px;background:var(--signal)}
+.run{margin-left:auto;font-family:var(--mono);font-weight:600;font-size:13px;letter-spacing:.5px;
+  color:#0a0b0c;background:var(--signal);border:0;border-radius:10px;padding:12px 22px;cursor:pointer;
+  box-shadow:var(--glow);transition:transform .12s, box-shadow .2s}
+.run:hover{transform:translateY(-1px)}
+.run:active{transform:translateY(0)}
+.run[disabled]{opacity:.5;cursor:default;box-shadow:none}
+
+/* ---------- pipeline signal column ---------- */
+.runwrap{display:flex;align-items:baseline;justify-content:space-between;margin:26px 2px 16px}
+.runwrap h2{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--dim);font-weight:600;text-transform:uppercase;margin:0}
+.runwrap .meta{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.runwrap .meta b{color:var(--signal)}
+
+.pipe{position:relative;padding-left:46px;margin-bottom:80px}
+/* the signal rail */
+.pipe::before{content:"";position:absolute;left:18px;top:6px;bottom:6px;width:2px;
+  background:linear-gradient(var(--line2),var(--line2));border-radius:2px}
+.pipe.live::after{content:"";position:absolute;left:17px;top:6px;width:4px;height:34px;border-radius:4px;
+  background:var(--signal);box-shadow:0 0 16px var(--signal);
+  animation:travel 2.2s cubic-bezier(.6,.05,.3,1) forwards}
+@keyframes travel{from{top:6px;opacity:1}to{top:calc(100% - 40px);opacity:.15}}
+
+.stage{position:relative;margin:0 0 14px;opacity:0;transform:translateY(10px);
+  animation:rise .5s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+.node{position:absolute;left:-35px;top:18px;width:16px;height:16px;border-radius:50%;
+  background:var(--panel);border:2px solid var(--line2);transition:.3s}
+.stage.ok .node{border-color:var(--signal);box-shadow:0 0 0 4px rgba(198,242,78,.10),0 0 14px var(--signal);background:#0c1107}
+.stage.skipped .node{border-color:var(--amber);background:#120e07}
+.stage.failed .node{border-color:var(--danger);box-shadow:0 0 12px var(--danger)}
+
+.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden;
+  transition:border-color .2s, transform .2s}
+.card:hover{border-color:var(--line2)}
+.card .top{display:flex;align-items:center;gap:14px;padding:15px 18px;cursor:pointer;user-select:none}
+.card .num{font-family:var(--mono);font-size:11px;color:var(--faint);width:18px}
+.card .name{font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.4px}
+.card .name .pill{font-size:9.5px;letter-spacing:1.5px;color:var(--faint);margin-left:9px;text-transform:uppercase}
+.card .sum{color:var(--dim);font-size:13px;margin-left:4px}
+.card .grow{flex:1}
+.card .lat{font-family:var(--mono);font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.card .lat b{color:var(--ink)}
+.card .stat{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:6px}
+.stage.ok .stat{color:var(--signal);background:rgba(198,242,78,.08)}
+.stage.skipped .stat{color:var(--amber);background:rgba(242,177,78,.08)}
+.card .caret{color:var(--faint);font-family:var(--mono);transition:transform .25s}
+.card.open .caret{transform:rotate(90deg);color:var(--signal)}
+
+.body{max-height:0;overflow:hidden;transition:max-height .35s cubic-bezier(.3,.7,.2,1)}
+.card.open .body{max-height:780px}
+.body .inner{padding:4px 18px 20px 18px;border-top:1px solid var(--line)}
+
+/* detail primitives */
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 16px;font-size:13px;margin-top:14px}
+.kv .k{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.5px;text-transform:uppercase;padding-top:2px}
+.kv .v{color:var(--ink)}
+.kv .v.mono{font-family:var(--mono);font-size:12.5px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+  padding:4px 9px;border-radius:7px;border:1px solid var(--line2);color:var(--dim);margin:2px 6px 2px 0}
+.tag.sig{color:var(--signal);border-color:var(--signal-dim)}
+.tag.cy{color:var(--cyan);border-color:rgba(90,208,208,.4)}
+.bar-meter{display:inline-block;vertical-align:middle;width:64px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar-meter i{display:block;height:100%;background:linear-gradient(90deg,var(--signal-dim),var(--signal));border-radius:3px}
+.subh{font-family:var(--mono);font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faint);margin:20px 0 9px}
+
+table.hits{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
+table.hits th{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--faint);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.hits td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.hits tr:last-child td{border-bottom:0}
+table.hits .sc{font-family:var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:9px}
+table.hits .src{font-family:var(--mono);font-size:11px;color:var(--dim)}
+table.hits .prev{color:var(--dim)}
+
+/* refine ranked + dropped */
+.ranked{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.rk{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg2)}
+.rk .r{font-family:var(--mono);font-size:11px;color:var(--signal);width:26px}
+.rk .delta{font-family:var(--mono);font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;margin-left:auto}
+.rk .delta b{color:var(--ink)}
+.rk .arr{color:var(--faint)}
+.rk .up{color:var(--signal)}
+.dropped{margin-top:12px;border:1px dashed var(--line2);border-radius:9px;padding:12px 13px;background:repeating-linear-gradient(135deg,transparent,transparent 7px,rgba(242,95,90,.025) 7px,rgba(242,95,90,.025) 14px)}
+.drop{display:flex;align-items:center;gap:11px;padding:6px 0;font-size:12.5px;color:var(--dim)}
+.drop .x{color:var(--danger);font-family:var(--mono)}
+.drop .cid{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.drop .why{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--amber);background:rgba(242,177,78,.09);border:1px solid rgba(242,177,78,.25);padding:3px 8px;border-radius:6px}
+
+.empty{font-family:var(--mono);color:var(--faint);font-size:13px;text-align:center;padding:60px 0;border:1px dashed var(--line);border-radius:var(--radius)}
+.foot{font-family:var(--mono);font-size:10.5px;color:var(--faint);text-align:center;padding:22px 0 50px;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell bar">
+    <div class="brand"><span class="mark"></span>OPIKO<small>SIGNAL INSPECTOR</small></div>
+    <nav>
+      <a class="on">run</a><a>history</a><a>chat</a><a>documents</a><a>jobs</a><a>settings</a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="health" title="tri-store health">
+      <span class="d"></span>pg <span class="d"></span>mongo <span class="d"></span>qdrant <span class="d"></span>s3
+    </div>
+    <button class="tg" id="tg">◐ theme</button>
+  </div>
+</header>
+
+<main class="shell">
+  <!-- query console -->
+  <section class="console">
+    <div class="head"><b>query · console</b><span class="id">run_id ⟶ generated on execute</span></div>
+    <div class="qrow">
+      <label class="qfield">
+        <span class="ic">⌖</span>
+        <input id="q" value="What metrics does OpiKo use to evaluate response quality?" spellcheck="false"/>
+      </label>
+    </div>
+    <div class="ctrl">
+      <span class="chip">collection <b>verify</b></span>
+      <span class="chip">top_k <b>5</b></span>
+      <span class="chip">threshold <b>0.30</b></span>
+      <span class="chip t on" id="tRerank"><span class="sw"></span>rerank</span>
+      <span class="chip t" id="tEval"><span class="sw"></span>evaluate</span>
+      <button class="run" id="run">▸ run pipeline</button>
+    </div>
+  </section>
+
+  <div class="runwrap">
+    <h2>pipeline trace</h2>
+    <div class="meta" id="meta"></div>
+  </div>
+
+  <div id="out"><div class="empty">▢ no signal — hit <b style="color:var(--signal)">run pipeline</b> to trace a query through route → pre_retrieve → retrieve → refine</div></div>
+
+  <div class="foot">opiko // retrieval inspector · route · pre_retrieve · retrieve · refine — generation handled client-side</div>
+</main>
+
+<script>
+/* ---- mock PipelineRun (matches src/opiko/pipeline/models.py) ---- */
+const RUN = {
+  query:"What metrics does OpiKo use to evaluate response quality?",
+  collection:"verify", status:"completed", total_latency_ms:612.4,
+  stages:[
+    { stage:"route", status:"ok", latency_ms:88.0, summary:"rule router → vector",
+      strategy:"vector", confidence:0.92, collection:"verify",
+      reasoning:"Factual lookup with named entities; dense vector search selected over keyword." },
+    { stage:"pre_retrieve", status:"ok", latency_ms:141.2, summary:"multi-query ×3 · RRF",
+      original_query:"What metrics does OpiKo use to evaluate response quality?",
+      transformed_queries:[
+        "OpiKo evaluation metrics for response quality",
+        "RAGAS faithfulness answer relevancy context precision OpiKo",
+        "how is OpiKo answer quality scored"],
+      technique:"multi_query", multi_query_count:3, rrf_used:true },
+    { stage:"retrieve", status:"ok", latency_ms:289.6, summary:"5 hits · top 0.527",
+      top_k:5, score_threshold:0.30, embedding_model:"text-embedding-3-small", short_circuited:false,
+      filters:{collection:"verify"},
+      hits:[
+        {cid:"20227180", score:0.527, source:"opiko_verification.md", idx:1, prev:"…Evaluation Metrics — RAGAS: faithfulness, answer relevancy, context precision…"},
+        {cid:"9f1ac033", score:0.418, source:"opiko_verification.md", idx:0, prev:"# OpiKo Verification Corpus — Retrieval Engine uses Qdrant, cosine distance…"},
+        {cid:"b53e7711", score:0.301, source:"rag_overview.md", idx:4, prev:"…quality is commonly measured with reference-free metrics that score grounding…"},
+        {cid:"77c0aa12", score:0.288, source:"rag_overview.md", idx:2, prev:"…the generation step assembles retrieved context into a prompt for the LLM…"},
+        {cid:"40b9e5d0", score:0.265, source:"chunking.md", idx:0, prev:"…recursive chunking splits documents on structural boundaries with overlap…"}
+      ]},
+    { stage:"refine", status:"ok", latency_ms:93.6, summary:"5 → 3 · cross-encoder",
+      steps_applied:["min_length_filter","hash_dedup","semantic_dedup","rerank:cross_encoder","top_n:3"],
+      rerank_provider:"cross_encoder",
+      ranked:[
+        {cid:"20227180", o:0.527, r:0.998, rank:1},
+        {cid:"b53e7711", o:0.301, r:0.842, rank:2},
+        {cid:"9f1ac033", o:0.418, r:0.611, rank:3}
+      ],
+      dropped:[
+        {cid:"77c0aa12", reason:"top_n"},
+        {cid:"40b9e5d0", reason:"semantic_dedup"}
+      ]}
+  ]
+};
+const REASON = {dedup:"duplicate", semantic_dedup:"dup ≥0.95", hash_dedup:"exact dup", min_length:"too short", score:"below θ", top_n:"cut at top-n"};
+
+const $=s=>document.querySelector(s), el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+
+function meter(v,max=1){const p=Math.max(4,Math.round(v/max*100));return `<span class="bar-meter" style="width:64px"><i style="width:${p}%"></i></span>`}
+
+function detail(s){
+  if(s.stage==="route") return `
+    <div class="kv">
+      <div class="k">strategy</div><div class="v mono"><span class="tag sig">${s.strategy}</span></div>
+      <div class="k">confidence</div><div class="v mono">${s.confidence.toFixed(2)} ${meter(s.confidence)}</div>
+      <div class="k">collection</div><div class="v mono">${s.collection}</div>
+      <div class="k">reasoning</div><div class="v">${s.reasoning}</div>
+    </div>`;
+  if(s.stage==="pre_retrieve") return `
+    <div class="kv">
+      <div class="k">technique</div><div class="v"><span class="tag cy">${s.technique}</span>${s.rrf_used?'<span class="tag sig">RRF fusion</span>':''}</div>
+      <div class="k">original</div><div class="v mono">${s.original_query}</div>
+    </div>
+    <div class="subh">transformed queries · ${s.multi_query_count}</div>
+    ${s.transformed_queries.map((q,i)=>`<div class="tag" style="display:block;margin:5px 0"><span style="color:var(--signal)">${String(i+1).padStart(2,'0')}</span> &nbsp;${q}</div>`).join("")}`;
+  if(s.stage==="retrieve") return `
+    <div class="kv">
+      <div class="k">embed model</div><div class="v mono">${s.embedding_model}</div>
+      <div class="k">filters</div><div class="v mono">${Object.entries(s.filters).map(([k,v])=>`${k}=${v}`).join(" · ")} · matched docs</div>
+      <div class="k">params</div><div class="v mono">top_k=${s.top_k} · θ=${s.score_threshold.toFixed(2)} · short_circuit=${s.short_circuited}</div>
+    </div>
+    <div class="subh">hits · ${s.hits.length}</div>
+    <table class="hits"><thead><tr><th>score</th><th>chunk</th><th>source</th><th>preview</th></tr></thead><tbody>
+    ${s.hits.map(h=>`<tr>
+      <td><span class="sc">${h.score.toFixed(3)} ${meter(h.score,.6)}</span></td>
+      <td class="src">${h.cid}<span style="color:var(--faint)"> ·${h.idx}</span></td>
+      <td class="src">${h.source}</td>
+      <td class="prev">${h.prev}</td></tr>`).join("")}
+    </tbody></table>`;
+  if(s.stage==="refine") return `
+    <div class="kv"><div class="k">steps</div><div class="v">${s.steps_applied.map(x=>`<span class="tag">${x}</span>`).join("")}</div>
+      <div class="k">reranker</div><div class="v mono"><span class="tag sig">${s.rerank_provider}</span></div></div>
+    <div class="subh">survived · ranked ${s.ranked.length}</div>
+    <div class="ranked">${s.ranked.map(r=>{const up=r.r>r.o;return `
+      <div class="rk"><span class="r">#${r.rank}</span><span class="cid src">${r.cid}</span>
+        <span class="delta"><b>${r.o.toFixed(3)}</b> <span class="arr">→</span> <b class="${up?'up':''}">${r.r.toFixed(3)}</b></span></div>`}).join("")}</div>
+    <div class="subh" style="color:var(--danger)">dropped · ${s.dropped.length} — and why</div>
+    <div class="dropped">${s.dropped.map(d=>`
+      <div class="drop"><span class="x">✕</span><span class="cid">${d.cid}</span>
+        <span class="prev" style="font-size:12px">removed during refine</span>
+        <span class="why">${REASON[d.reason]||d.reason}</span></div>`).join("")}</div>`;
+  return "";
+}
+
+function card(s,i){
+  const wrap=el("div",`stage ${s.status}`);
+  wrap.style.animationDelay=(i*0.42)+"s";
+  wrap.innerHTML=`<div class="node"></div>
+    <div class="card">
+      <div class="top">
+        <span class="num">${String(i+1).padStart(2,'0')}</span>
+        <span class="name">${s.stage}<span class="pill">stage</span></span>
+        <span class="sum">${s.summary}</span>
+        <span class="grow"></span>
+        <span class="stat">${s.status}</span>
+        <span class="lat"><b>${s.latency_ms.toFixed(1)}</b> ms</span>
+        <span class="caret">▸</span>
+      </div>
+      <div class="body"><div class="inner">${detail(s)}</div></div>
+    </div>`;
+  wrap.querySelector(".top").addEventListener("click",()=>wrap.querySelector(".card").classList.toggle("open"));
+  return wrap;
+}
+
+let running=false;
+function run(){
+  if(running) return; running=true;
+  const out=$("#out"); out.innerHTML="";
+  const pipe=el("div","pipe live"); out.appendChild(pipe);
+  $("#run").setAttribute("disabled","");
+  $("#meta").innerHTML="";
+  RUN.stages.forEach((s,i)=>{ const c=card(s,i); pipe.appendChild(c); });
+  // settle: stop the travelling pulse, reveal totals, auto-open the refine stage
+  const total=RUN.stages.reduce((a,s)=>a+s.latency_ms,0);
+  setTimeout(()=>{
+    pipe.classList.remove("live");
+    $("#meta").innerHTML=`run · <b>${RUN.status}</b> · ${RUN.stages.length} stages · ${total.toFixed(1)} ms`;
+    $("#run").removeAttribute("disabled"); running=false;
+    pipe.querySelectorAll(".card")[3]?.classList.add("open");
+  }, RUN.stages.length*420 + 700);
+}
+
+$("#run").addEventListener("click",run);
+document.querySelectorAll(".chip.t").forEach(c=>c.addEventListener("click",()=>c.classList.toggle("on")));
+$("#tg").addEventListener("click",()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="dark"?"light":"dark"});
+// auto-run once for the demo
+setTimeout(run,360);
+</script>
+</body>
+</html>

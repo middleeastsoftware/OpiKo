@@ -1,4 +1,5 @@
 """Tests for QJL 1-bit Johnson-Lindenstrauss residual correction."""
+
 import numpy as np
 import pytest
 

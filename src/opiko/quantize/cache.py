@@ -1,4 +1,5 @@
 """Quantized embedding cache — thread-safe LRU with dual-layer caching."""
+
 from __future__ import annotations
 
 import threading
@@ -58,7 +59,10 @@ class QuantizedEmbeddingCache:
 
     @property
     def memory_bytes(self) -> int:
-        """Quantized storage footprint (excludes decoded cache, which is a speed optimization)."""
+        """Quantized storage footprint.
+
+        Excludes the decoded cache, which is a speed optimization.
+        """
         with self._lock:
             if not self._codes:
                 return 0

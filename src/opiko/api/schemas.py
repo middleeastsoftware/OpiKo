@@ -609,7 +609,9 @@ class SearchResultItem(BaseModel):
         description="Extracted named entities.",
     )
     keywords: list[str] | None = Field(None, description="Extracted keywords.")
-    parent_content: str | None = Field(None, description="Parent chunk content for expanded context")
+    parent_content: str | None = Field(
+        None, description="Parent chunk content for expanded context"
+    )
 
 
 class RouteDecisionSchema(BaseModel):
@@ -646,9 +648,7 @@ class SearchResultResponse(BaseModel):
     )
     route_decision: RouteDecisionSchema | None = Field(
         None,
-        description=(
-            "Query routing decision. Only present when routing is enabled."
-        ),
+        description=("Query routing decision. Only present when routing is enabled."),
     )
     results: list[SearchResultItem] = Field(description="Ranked search results.")
     total_results: int = Field(description="Number of results returned.")

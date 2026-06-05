@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from opiko.retrieve.hydrator import ResultHydrator
-from opiko.retrieve.models import EnrichedResult
 
 
 def _make_pg_row(
@@ -162,10 +161,12 @@ class TestParentExpansionEnabled:
 
         settings = _make_settings(parent_expansion=True)
         hydrator = ResultHydrator(chunk_repo, enrichment_repo, settings=settings)
-        results = await hydrator.hydrate([
-            (child_id, 0.95),
-            (orphan_id, 0.85),
-        ])
+        results = await hydrator.hydrate(
+            [
+                (child_id, 0.95),
+                (orphan_id, 0.85),
+            ]
+        )
 
         assert len(results) == 2
         assert results[0].parent_content == "Parent text"
@@ -195,10 +196,12 @@ class TestParentExpansionEnabled:
 
         settings = _make_settings(parent_expansion=True)
         hydrator = ResultHydrator(chunk_repo, enrichment_repo, settings=settings)
-        results = await hydrator.hydrate([
-            (child1_id, 0.9),
-            (child2_id, 0.8),
-        ])
+        results = await hydrator.hydrate(
+            [
+                (child1_id, 0.9),
+                (child2_id, 0.8),
+            ]
+        )
 
         assert len(results) == 2
         assert results[0].parent_content == "Shared parent content"

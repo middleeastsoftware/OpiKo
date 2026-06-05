@@ -1,4 +1,5 @@
 """TurboQuant combined encoder: PolarQuant (Stage 1) + QJL (Stage 2)."""
+
 from __future__ import annotations
 
 import struct
@@ -14,9 +15,9 @@ from opiko.quantize.qjl import QJL
 class QuantizedVector:
     """Compact representation of a TurboQuant-encoded vector."""
 
-    mse_codes: np.ndarray   # (d,) uint8 — MSE quantization indices
-    qjl_signs: np.ndarray   # (d,) int8 — QJL sign bits {-1, +1}
-    residual_norm: float     # ‖r‖₂ scalar
+    mse_codes: np.ndarray  # (d,) uint8 — MSE quantization indices
+    qjl_signs: np.ndarray  # (d,) int8 — QJL sign bits {-1, +1}
+    residual_norm: float  # ‖r‖₂ scalar
 
     def to_bytes(self) -> bytes:
         """Serialize to compact binary format with minimal allocations."""
@@ -26,10 +27,10 @@ class QuantizedVector:
         # Norm (4 bytes)
         struct.pack_into("<f", buf, 0, self.residual_norm)
         # MSE codes (d bytes)
-        buf[4:4 + d] = self.mse_codes.tobytes()
+        buf[4 : 4 + d] = self.mse_codes.tobytes()
         # Sign bits packed (ceil(d/8) bytes)
         sign_bits = ((self.qjl_signs + 1) >> 1).astype(np.uint8)
-        buf[4 + d:] = np.packbits(sign_bits).tobytes()
+        buf[4 + d :] = np.packbits(sign_bits).tobytes()
         return bytes(buf)
 
     @classmethod
@@ -40,7 +41,7 @@ class QuantizedVector:
         codes = np.frombuffer(data[4:code_end], dtype=np.uint8).copy()
         sign_packed = np.frombuffer(data[code_end:], dtype=np.uint8)
         sign_bits = np.unpackbits(sign_packed)[:dimension]
-        signs = (sign_bits.astype(np.int8) * 2 - 1)
+        signs: np.ndarray = sign_bits.astype(np.int8) * 2 - 1
         return cls(mse_codes=codes, qjl_signs=signs, residual_norm=norm)
 
 
@@ -99,7 +100,9 @@ class TurboQuantEncoder:
         qjl_ip = self._qjl.inner_product(query, qjl_signs, norms)
         return mse_ip + qjl_ip
 
-    def encode_batch(self, vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def encode_batch(
+        self, vectors: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Batch encode — returns (mse_codes, qjl_signs, norms) arrays directly.
 
         No per-vector Python loop. Use for bulk operations.

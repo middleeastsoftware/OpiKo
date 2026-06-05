@@ -60,9 +60,7 @@ async def test_multi_query_respects_max(mock_client: AsyncMock) -> None:
 
 
 async def test_multi_query_handles_dict_response(mock_client: AsyncMock) -> None:
-    mock_client.complete_json = AsyncMock(
-        return_value={"queries": ["q1", "q2"]}
-    )
+    mock_client.complete_json = AsyncMock(return_value={"queries": ["q1", "q2"]})
     transformer = MultiQueryTransformer(mock_client, max_queries=5)
     result = await transformer.transform("test")
     assert len(result) == 2

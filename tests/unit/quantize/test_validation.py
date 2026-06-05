@@ -1,4 +1,5 @@
 """Tests for validation/benchmark utilities."""
+
 import numpy as np
 
 from opiko.quantize.encoder import TurboQuantEncoder
@@ -8,7 +9,9 @@ from opiko.quantize.validation import measure_mse_distortion, measure_recall_at_
 class TestMSEDistortion:
     def test_returns_float(self):
         original = np.random.default_rng(0).standard_normal((10, 64))
-        reconstructed = original + np.random.default_rng(1).standard_normal((10, 64)) * 0.1
+        reconstructed = (
+            original + np.random.default_rng(1).standard_normal((10, 64)) * 0.1
+        )
         result = measure_mse_distortion(original, reconstructed)
         assert isinstance(result, float)
         assert result > 0

@@ -220,6 +220,10 @@ class OpiKoSettings(BaseSettings):
     # API
     api_request_timeout: float = 30.0
     health_check_timeout: float = 10.0
+    # Per-call upper bound for LLM requests (route / pre_retrieve / refine LLM
+    # rerank / citation judge). Bounds worst-case latency; on timeout the
+    # enhancement stage degrades gracefully. Raise for slow local models.
+    llm_request_timeout: float = 30.0
 
     # Evaluate
     evaluate_judge_model: str = "gpt-4o"
