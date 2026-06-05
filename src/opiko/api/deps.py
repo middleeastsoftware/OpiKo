@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from opiko.ingest.jobs.enrich_job import EnrichJob
     from opiko.ingest.pipeline import IngestPipeline
     from opiko.ingest.upload import UploadHandler
+    from opiko.pipeline.repositories.mongo_trace import MongoTraceRepo
+    from opiko.pipeline.repositories.pg_run import PgPipelineRunRepo
+    from opiko.pipeline.runner import PipelineRunner
     from opiko.pre_retrieve.pipeline import PreRetrievePipeline
     from opiko.refine.pipeline import RefinePipeline
     from opiko.retrieve.engine import SearchEngine
@@ -310,3 +313,33 @@ async def get_query_router(
 
 
 RouterDep = Annotated["BaseRouter | None", Depends(get_query_router)]
+
+
+async def get_pipeline_runner(
+    conn: ConnDep,
+    settings: SettingsDep,
+    resolver: ResolverDep,
+) -> PipelineRunner:
+    """Build a PipelineRunner wired to shared connections."""
+    from opiko.pipeline.factory import get_pipeline_runner as _build_runner
+
+    return await _build_runner(conn, settings, resolver)
+
+
+def get_pipeline_run_repo(conn: ConnDep) -> PgPipelineRunRepo:
+    """Build a PgPipelineRunRepo over the shared PG session factory."""
+    from opiko.pipeline.repositories.pg_run import PgPipelineRunRepo
+
+    return PgPipelineRunRepo(conn.pg_session_factory)
+
+
+def get_pipeline_trace_repo(conn: ConnDep) -> MongoTraceRepo:
+    """Build a MongoTraceRepo over the shared Mongo database."""
+    from opiko.pipeline.repositories.mongo_trace import MongoTraceRepo
+
+    return MongoTraceRepo(conn.mongo_db)
+
+
+PipelineRunnerDep = Annotated["PipelineRunner", Depends(get_pipeline_runner)]
+PipelineRunRepoDep = Annotated["PgPipelineRunRepo", Depends(get_pipeline_run_repo)]
+PipelineTraceRepoDep = Annotated["MongoTraceRepo", Depends(get_pipeline_trace_repo)]
