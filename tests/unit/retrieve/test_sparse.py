@@ -54,7 +54,9 @@ class TestPgSparseSearcher:
         params = call_args[0][1]
         assert params["query"] == "machine learning"
         assert params["top_k"] == 5
-        assert params["collection"] is None
+        # When no collection is given the searcher omits the unused bind param
+        # (its SQL branch has no :collection placeholder).
+        assert params.get("collection") is None
 
     @pytest.mark.asyncio
     async def test_search_with_collection_filter(self) -> None:

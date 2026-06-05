@@ -14,7 +14,8 @@ from opiko.shared.db.pg_models import SettingCategory
 # ---------------------------------------------------------------------------
 
 SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
-    # Safe — 20 settings (direct write, immediately effective)
+    # Safe — 36 total across this file (direct write, immediately effective);
+    # the chunking/retrieve/refine and route/pre_retrieve groups below add more.
     "retrieve_top_k": SettingCategory.safe,
     "retrieve_score_threshold": SettingCategory.safe,
     "retrieve_collection": SettingCategory.safe,
@@ -35,7 +36,8 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "max_upload_size_mb": SettingCategory.safe,
     "api_request_timeout": SettingCategory.safe,
     "health_check_timeout": SettingCategory.safe,
-    # Careful — 19 settings (write + warning + audit log)
+    # Careful — 21 total (write + warning + audit log); route_model and
+    # pre_retrieve_model in the groups below are also careful.
     "evaluate_judge_model": SettingCategory.careful,
     "evaluate_auto": SettingCategory.careful,
     "evaluate_auto_poll_interval": SettingCategory.careful,
@@ -55,7 +57,8 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "enrichment_credential_name": SettingCategory.careful,
     "llm_credential_name": SettingCategory.careful,
     "rerank_credential_name": SettingCategory.careful,
-    # Protected — 9 settings (requires confirm, impact analysis)
+    # Protected — 10 total (requires confirm, impact analysis); includes
+    # refine_rerank_stages below.
     "embedding_provider": SettingCategory.protected,
     "embedding_model": SettingCategory.protected,
     "embedding_dimensions": SettingCategory.protected,
@@ -150,6 +153,12 @@ CAREFUL_WARNINGS: dict[str, str] = {
     ),
     "rerank_credential_name": (
         "Reranking will use the new credential on the next query."
+    ),
+    "route_model": (
+        "Query routing will use the new model on the next classification."
+    ),
+    "pre_retrieve_model": (
+        "Query transformation will use the new model on the next query."
     ),
 }
 
