@@ -884,6 +884,7 @@ async def _eval_run(query: str, answer: str, context_file: str) -> None:
     from opiko.evaluate.metrics.ragas_adapter import RagasAdapter
     from opiko.evaluate.models import EvalChunk, EvalRequest
     from opiko.evaluate.repository import PgEvalLogRepo
+    from opiko.generate.llm import get_llm_client
     from opiko.ingest.db.connections import ConnectionManager
     from opiko.shared.logging import setup_logging
     from opiko.shared.telemetry import setup_telemetry, shutdown_telemetry
@@ -897,7 +898,14 @@ async def _eval_run(query: str, answer: str, context_file: str) -> None:
     request = EvalRequest(query_text=query, answer=answer, context_chunks=chunks)
 
     async with ConnectionManager(settings) as conn:
-        judge = JudgeLLM(settings)
+        resolver = _build_resolver(settings, conn)
+        judge_client = await get_llm_client(
+            settings.evaluate_judge_model,
+            settings,
+            temperature=0.0,
+            resolver=resolver,
+        )
+        judge = JudgeLLM(judge_client)
         ragas = RagasAdapter(judge)
         citation = CitationAccuracyMetric(judge)
         feedback = FeedbackAnalyzer(settings)
@@ -957,6 +965,7 @@ async def _eval_batch(input_path: str) -> None:
     from opiko.evaluate.metrics.ragas_adapter import RagasAdapter
     from opiko.evaluate.models import EvalRequest
     from opiko.evaluate.repository import PgEvalLogRepo
+    from opiko.generate.llm import get_llm_client
     from opiko.ingest.db.connections import ConnectionManager
     from opiko.shared.logging import setup_logging
     from opiko.shared.telemetry import setup_telemetry, shutdown_telemetry
@@ -969,7 +978,14 @@ async def _eval_batch(input_path: str) -> None:
     requests = [EvalRequest(**json.loads(line)) for line in lines]
 
     async with ConnectionManager(settings) as conn:
-        judge = JudgeLLM(settings)
+        resolver = _build_resolver(settings, conn)
+        judge_client = await get_llm_client(
+            settings.evaluate_judge_model,
+            settings,
+            temperature=0.0,
+            resolver=resolver,
+        )
+        judge = JudgeLLM(judge_client)
         ragas = RagasAdapter(judge)
         citation = CitationAccuracyMetric(judge)
         feedback = FeedbackAnalyzer(settings)
@@ -1118,7 +1134,7 @@ async def _eval_feedback(limit: int) -> None:
 
 @cli.command()
 @click.option("--host", default="0.0.0.0", help="Bind host.")
-@click.option("--port", default=8000, type=int, help="Bind port.")
+@click.option("--port", default=4321, type=int, help="Bind port.")
 @click.option("--reload", is_flag=True, help="Enable auto-reload.")
 def serve(host: str, port: int, reload: bool) -> None:
     """Start the OpiKo API server."""
@@ -1130,6 +1146,9 @@ def serve(host: str, port: int, reload: bool) -> None:
         host=host,
         port=port,
         reload=reload,
+        # Standard asyncio loop (not uvloop): RAGAS calls nest_asyncio.apply()
+        # at import time, which cannot patch uvloop. See evaluate/ragas_adapter.
+        loop="asyncio",
     )
 
 
@@ -1149,10 +1168,9 @@ def mcp_serve(transport: str, host: str, port: int) -> None:
     SSE transport for HTTP-based MCP clients.
     """
     # Import here to register all tools and resources
+    import opiko.mcp.resources
+    import opiko.mcp.tools
     from opiko.mcp.server import mcp as mcp_server
-
-    import opiko.mcp.tools  # noqa: F401
-    import opiko.mcp.resources  # noqa: F401
 
     if transport == "stdio":
         mcp_server.run(transport="stdio")
