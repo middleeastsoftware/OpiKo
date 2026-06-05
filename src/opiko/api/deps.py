@@ -77,7 +77,10 @@ async def get_search_engine(
     from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
     from opiko.ingest.repositories.pg_chunk import PgChunkRepo
     from opiko.ingest.repositories.pg_document import PgDocumentRepo
-    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+    from opiko.ingest.repositories.vector_store import (
+        BaseVectorStore,
+        QdrantVectorStore,
+    )
     from opiko.retrieve.embeddings import get_query_embedder
     from opiko.retrieve.engine import SearchEngine as _SearchEngine
     from opiko.retrieve.filters import FilterBuilder
@@ -89,7 +92,7 @@ async def get_search_engine(
     chunk_repo = PgChunkRepo(conn.pg_session_factory)
     metadata_repo = MongoMetadataRepo(conn.mongo_db)
     enrichment_repo = MongoEnrichmentRepo(conn.mongo_db)
-    vector_store = QdrantVectorStore(conn.qdrant_client)
+    vector_store: BaseVectorStore = QdrantVectorStore(conn.qdrant_client)
 
     if settings.quantize_enabled:
         from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
@@ -170,11 +173,14 @@ async def get_embed_job(
     from opiko.ingest.jobs.embed_job import EmbedJob as _EmbedJob
     from opiko.ingest.repositories.pg_chunk import PgChunkRepo
     from opiko.ingest.repositories.pg_document import PgDocumentRepo
-    from opiko.ingest.repositories.vector_store import QdrantVectorStore
+    from opiko.ingest.repositories.vector_store import (
+        BaseVectorStore,
+        QdrantVectorStore,
+    )
 
     chunk_repo = PgChunkRepo(conn.pg_session_factory)
     doc_repo = PgDocumentRepo(conn.pg_session_factory)
-    vector_store = QdrantVectorStore(conn.qdrant_client)
+    vector_store: BaseVectorStore = QdrantVectorStore(conn.qdrant_client)
 
     if settings.quantize_enabled:
         from opiko.quantize.vector_store import QuantizedVectorStoreWrapper
@@ -295,7 +301,9 @@ async def get_pre_retrieve_pipeline(
     return _PreRetrievePipeline(transformer)
 
 
-PreRetrieveDep = Annotated["PreRetrievePipeline | None", Depends(get_pre_retrieve_pipeline)]
+PreRetrieveDep = Annotated[
+    "PreRetrievePipeline | None", Depends(get_pre_retrieve_pipeline)
+]
 
 
 async def get_query_router(

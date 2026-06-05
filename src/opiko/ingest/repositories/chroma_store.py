@@ -84,7 +84,9 @@ class ChromaVectorStore(BaseVectorStore):
                     }
                     for c in chunks
                 ]
-                collection.upsert(ids=ids, embeddings=embeddings, metadatas=metadatas)
+                # chromadb's type stubs are stricter than its runtime, which
+                # accepts plain list[list[float]] / list[dict] here.
+                collection.upsert(ids=ids, embeddings=embeddings, metadatas=metadatas)  # type: ignore[arg-type]
 
             await asyncio.to_thread(_upsert)
         except StoreError:
@@ -120,7 +122,9 @@ class ChromaVectorStore(BaseVectorStore):
                         where_filter = {"$and": conditions}
 
                 results = collection.query(
-                    query_embeddings=[vector],
+                    # chromadb's stubs demand numpy types; runtime accepts a
+                    # plain list[list[float]].
+                    query_embeddings=[vector],  # type: ignore[arg-type]
                     n_results=top_k,
                     where=where_filter,
                     include=["metadatas", "distances"],

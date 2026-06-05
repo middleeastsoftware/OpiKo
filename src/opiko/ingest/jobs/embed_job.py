@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 
 from loguru import logger
 from opentelemetry import trace
@@ -105,7 +106,7 @@ class EmbedJob:
                 vectors = await self._embed_with_retry(texts)
 
                 # Resolve per-chunk collection from their parent document
-                doc_collections: dict[object, str] = {}
+                doc_collections: dict[uuid.UUID, str] = {}
                 if self._doc_repo:
                     doc_ids = list({c.document_id for c in chunks})
                     doc_collections = await self._doc_repo.get_collections_by_ids(

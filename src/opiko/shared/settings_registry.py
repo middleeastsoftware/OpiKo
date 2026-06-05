@@ -154,9 +154,7 @@ CAREFUL_WARNINGS: dict[str, str] = {
     "rerank_credential_name": (
         "Reranking will use the new credential on the next query."
     ),
-    "route_model": (
-        "Query routing will use the new model on the next classification."
-    ),
+    "route_model": ("Query routing will use the new model on the next classification."),
     "pre_retrieve_model": (
         "Query transformation will use the new model on the next query."
     ),

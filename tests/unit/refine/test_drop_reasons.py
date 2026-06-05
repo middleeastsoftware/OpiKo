@@ -115,9 +115,7 @@ class TestDropReasons:
         assert "top_n" in reasons
 
         # The short chunk was dropped for min_length specifically.
-        min_len_ids = {
-            d.chunk_id for d in result.dropped if d.reason == "min_length"
-        }
+        min_len_ids = {d.chunk_id for d in result.dropped if d.reason == "min_length"}
         assert short.chunk_id in min_len_ids
 
         # The dropped chunk_ids are exactly those not in ranked_chunks.

@@ -11,13 +11,14 @@ from opiko.shared.exceptions import CredentialError
 
 if TYPE_CHECKING:
     from opiko.shared.credentials import CredentialResolver
+    from opiko.shared.settings_resolver import SettingsResolver
 
 _SUPPORTED_LLM_PROVIDERS = ["openai", "anthropic", "azure", "cohere", "ollama"]
 
 
 async def get_llm_client(
     model: str,
-    settings: OpiKoSettings,
+    settings: OpiKoSettings | SettingsResolver,
     temperature: float = 0.7,
     max_tokens: int = 1000,
     resolver: CredentialResolver | None = None,
@@ -66,7 +67,7 @@ async def get_llm_client(
 
 def _resolve_from_settings(
     provider: str,
-    settings: OpiKoSettings,
+    settings: OpiKoSettings | SettingsResolver,
 ) -> tuple[str | None, str | None]:
     """Legacy settings-based resolution (no DB)."""
     api_key: str | None = None

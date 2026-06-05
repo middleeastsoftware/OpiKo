@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import builtins
 import uuid
+from typing import Any, cast
 
-from sqlalchemy import select, update
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import func
 
@@ -233,4 +234,4 @@ class PgJobRepo(PgRepoBase):
                     completed_at=func.now(),
                 )
             )
-            return result.rowcount > 0
+            return cast("CursorResult[Any]", result).rowcount > 0

@@ -39,9 +39,7 @@ class HybridSearchEngine:
         sparse_task = self._sparse.search(
             query.text, top_k=top_k, collection=query.collection
         )
-        dense_response, sparse_results = await asyncio.gather(
-            dense_task, sparse_task
-        )
+        dense_response, sparse_results = await asyncio.gather(dense_task, sparse_task)
 
         # Merge via RRF
         dense_ranked: list[tuple[uuid.UUID, float]] = [

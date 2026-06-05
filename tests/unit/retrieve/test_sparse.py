@@ -63,9 +63,7 @@ class TestPgSparseSearcher:
         factory = _make_session_factory([])
 
         searcher = PgSparseSearcher(factory)
-        results = await searcher.search(
-            "test query", top_k=10, collection="legal_docs"
-        )
+        results = await searcher.search("test query", top_k=10, collection="legal_docs")
 
         assert results == []
 

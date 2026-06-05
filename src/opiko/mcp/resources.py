@@ -12,7 +12,9 @@ from opiko.mcp.server import mcp
 @mcp.resource("opiko://health")
 async def health_resource(ctx: Context) -> str:
     """Current health status of all storage backends."""
-    conn = ctx.request_context.lifespan_context["conn"]
+    request_context = ctx.request_context
+    assert request_context is not None  # always set within a request
+    conn = request_context.lifespan_context["conn"]
     from opiko.health import HealthChecker
 
     checker = HealthChecker(conn)
@@ -36,7 +38,9 @@ async def health_resource(ctx: Context) -> str:
 @mcp.resource("opiko://collections")
 async def collections_resource(ctx: Context) -> str:
     """All document collections with counts."""
-    conn = ctx.request_context.lifespan_context["conn"]
+    request_context = ctx.request_context
+    assert request_context is not None  # always set within a request
+    conn = request_context.lifespan_context["conn"]
     from sqlalchemy import func, select
 
     from opiko.ingest.db.pg_models import DocumentModel

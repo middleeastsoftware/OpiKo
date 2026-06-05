@@ -195,9 +195,7 @@ class RefinePipeline:
                     rerank_scores = {
                         chunk.chunk_id: score for chunk, score in scored_pairs
                     }
-                    steps_applied.append(
-                        f"rerank:{stage.provider}:{stage.top_n}"
-                    )
+                    steps_applied.append(f"rerank:{stage.provider}:{stage.top_n}")
             elif cfg.rerank_enabled and working:
                 reranker = await self._build_reranker(cfg)
                 if reranker is not None:
@@ -216,9 +214,10 @@ class RefinePipeline:
                     rerank_scores = {
                         chunk.chunk_id: score for chunk, score in scored_pairs
                     }
-                    steps_applied.append(
-                        f"rerank:{cfg.rerank_provider or self._settings.refine_rerank_provider}"
+                    provider = (
+                        cfg.rerank_provider or self._settings.refine_rerank_provider
                     )
+                    steps_applied.append(f"rerank:{provider}")
 
             # ---- Step 7: Top-N cut ----
             if not cfg.rerank_stages:
@@ -271,9 +270,7 @@ class RefinePipeline:
 
                 compressed: list[RankedChunk] = []
                 for rc in ranked_chunks:
-                    compressed_text = await compressor.compress(
-                        query_text, rc.content
-                    )
+                    compressed_text = await compressor.compress(query_text, rc.content)
                     compressed.append(
                         rc.model_copy(
                             update={

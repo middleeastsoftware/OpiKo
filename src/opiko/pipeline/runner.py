@@ -282,9 +282,7 @@ class PipelineRunner:
         latency_ms = (time.perf_counter() - start) * 1000
         hits = [self._to_hit(r) for r in response.results]
         short_circuited = len(hits) == 0
-        summary = (
-            f"{len(hits)} hits · top {hits[0].score:.3f}" if hits else "0 hits"
-        )
+        summary = f"{len(hits)} hits · top {hits[0].score:.3f}" if hits else "0 hits"
 
         return (
             RetrieveStage(

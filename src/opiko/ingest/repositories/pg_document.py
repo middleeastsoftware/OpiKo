@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import delete, func, select, update
@@ -195,7 +196,7 @@ class PgDocumentRepo(PgRepoBase):
 
     async def get_collections_by_ids(
         self,
-        ids: list[uuid.UUID],
+        ids: Sequence[uuid.UUID],
         *,
         session: AsyncSession | None = None,
     ) -> dict[uuid.UUID, str]:

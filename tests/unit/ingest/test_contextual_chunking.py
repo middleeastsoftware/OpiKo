@@ -5,16 +5,18 @@ from __future__ import annotations
 import hashlib
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from opiko.ingest.chunking.chonkie_adapter import ChonkieChunker
-from opiko.ingest.models import Chunk, ChunkingConfig, Document
 from opiko.ingest.db.pg_models import FileType
+from opiko.ingest.models import Chunk, ChunkingConfig, Document
 
 
-def _make_document(source: str = "/data/report.pdf", content: str = "Hello world. Foo bar.") -> Document:
+def _make_document(
+    source: str = "/data/report.pdf", content: str = "Hello world. Foo bar."
+) -> Document:
     return Document(
         id=uuid.uuid4(),
         source=source,

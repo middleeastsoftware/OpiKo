@@ -42,9 +42,7 @@ _BANNER_ART = r"""
 
 def _format_banner() -> str:
     art = click.style(_BANNER_ART.rstrip(), fg="cyan", bold=True)
-    subtitle = click.style(
-        f"  Modular RAG System — v{__version__}", fg="bright_black"
-    )
+    subtitle = click.style(f"  Modular RAG System — v{__version__}", fg="bright_black")
     return f"{art}\n{subtitle}\n"
 
 
@@ -1168,8 +1166,6 @@ def mcp_serve(transport: str, host: str, port: int) -> None:
     SSE transport for HTTP-based MCP clients.
     """
     # Import here to register all tools and resources
-    import opiko.mcp.resources
-    import opiko.mcp.tools
     from opiko.mcp.server import mcp as mcp_server
 
     if transport == "stdio":

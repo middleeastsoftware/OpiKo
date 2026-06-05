@@ -22,9 +22,7 @@ class MinLengthFilter:
             if len(c.content) >= self._min_length:
                 survivors.append(c)
             else:
-                dropped.append(
-                    DroppedChunk(chunk_id=c.chunk_id, reason="min_length")
-                )
+                dropped.append(DroppedChunk(chunk_id=c.chunk_id, reason="min_length"))
         return survivors, dropped
 
     def __call__(self, chunks: list[EnrichedResult]) -> list[EnrichedResult]:

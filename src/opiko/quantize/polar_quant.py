@@ -1,4 +1,5 @@
 """PolarQuant: random rotation + Lloyd-Max scalar quantization (Stage 1)."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -34,7 +35,7 @@ class PolarQuant:
         return codes
 
     def decode(self, codes: np.ndarray) -> np.ndarray:
-        """Reconstruct vectors from codes by looking up centroids and inverse-rotating."""
+        """Reconstruct vectors from codes via centroid lookup and inverse rotation."""
         quantized = self._centroids[codes]
         reconstructed = quantized @ self._rotation
         return reconstructed

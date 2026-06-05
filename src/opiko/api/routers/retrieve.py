@@ -255,7 +255,9 @@ async def search(
                 route_decision=route_decision_schema,
                 results=refined_items,
                 total_results=len(refined_items),
-                latency_ms=response.latency_ms + refine_result.latency_ms + pre_retrieve_latency,
+                latency_ms=response.latency_ms
+                + refine_result.latency_ms
+                + pre_retrieve_latency,
                 collection=response.collection,
                 top_k=response.top_k,
                 score_threshold=response.score_threshold,

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
-import pytest
-
 from opiko.refine.compressor import LLMCompressor
 from opiko.refine.models import RefineConfig
 from opiko.refine.pipeline import RefinePipeline
@@ -22,7 +20,9 @@ class TestLLMCompressor:
         mock_client.complete.return_value = "Relevant sentence only."
 
         compressor = LLMCompressor(mock_client)
-        result = await compressor.compress("What is X?", "Sentence A. Sentence about X. Sentence C.")
+        result = await compressor.compress(
+            "What is X?", "Sentence A. Sentence about X. Sentence C."
+        )
 
         assert result == "Relevant sentence only."
         mock_client.complete.assert_called_once()

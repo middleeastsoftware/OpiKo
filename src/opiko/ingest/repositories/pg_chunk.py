@@ -42,7 +42,11 @@ class PgChunkRepo(PgRepoBase):
     def _to_model(chunk: Chunk) -> ChunkModel:
         # Strip null bytes — PostgreSQL UTF-8 encoding rejects 0x00
         content = chunk.content.replace("\x00", "") if chunk.content else chunk.content
-        section_title = chunk.section_title.replace("\x00", "") if chunk.section_title else chunk.section_title
+        section_title = (
+            chunk.section_title.replace("\x00", "")
+            if chunk.section_title
+            else chunk.section_title
+        )
         return ChunkModel(
             id=chunk.id,
             document_id=chunk.document_id,
@@ -97,7 +101,7 @@ class PgChunkRepo(PgRepoBase):
                 # SQLAlchemy doesn't confuse the two ChunkModel refs.
                 from sqlalchemy.orm import aliased
 
-                ChildChunk = aliased(ChunkModel)  # noqa: N806
+                ChildChunk = aliased(ChunkModel)
                 stmt = stmt.where(
                     ~exists(
                         select(ChildChunk.id).where(
