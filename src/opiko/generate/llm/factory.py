@@ -60,6 +60,7 @@ async def get_llm_client(
         max_tokens=max_tokens,
         api_key=api_key,
         api_base=api_base,
+        timeout=settings.llm_request_timeout,
     )
 
 
