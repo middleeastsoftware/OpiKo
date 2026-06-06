@@ -492,3 +492,17 @@ make reset              # Clear all data (no confirmation prompt)
 - **Hybrid search** — combine dense vector search with sparse (BM25) retrieval
 - **`refine` module** — result re-ranking and filtering
 - **`generate` module** — LLM response generation with retrieved context
+
+## Support
+
+OpiKo is built and maintained in the open. If it helps your work, consider
+sponsoring continued development — it directly funds new modules, maintenance,
+and documentation.
+
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=github-sponsors&logoColor=white)](https://github.com/sponsors/middleeastsoftware)
+
+You can also support the project without spending anything:
+
+- ⭐ **Star the repo** to help others discover it
+- 🐛 **Report bugs** and open well-scoped issues
+- 🔀 **Contribute** fixes, modules, or documentation via pull requests
