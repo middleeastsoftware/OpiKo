@@ -581,6 +581,14 @@ class SearchRequest(BaseModel):
         None,
         description="Optional filters to narrow results.",
     )
+    graph_mode: str | None = Field(
+        None,
+        description=(
+            "Graph enrichment strategy for this request. "
+            "Valid values: PARALLEL_HYBRID, CHUNK_ENRICHMENT, QUERY_FALLBACK, QUERY_ENRICHMENT. "
+            "Omit to use the system or collection-level default."
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -611,6 +619,14 @@ class SearchResultItem(BaseModel):
     keywords: list[str] | None = Field(None, description="Extracted keywords.")
     parent_content: str | None = Field(
         None, description="Parent chunk content for expanded context"
+    )
+    graph_context: str | None = Field(
+        None,
+        description=(
+            "Knowledge Graph context for this chunk. Contains entities and relationships "
+            "extracted from the graph that are relevant to this chunk's content. "
+            "Present only when graph enrichment is enabled and entities were found."
+        ),
     )
 
 
@@ -649,6 +665,14 @@ class SearchResultResponse(BaseModel):
     route_decision: RouteDecisionSchema | None = Field(
         None,
         description=("Query routing decision. Only present when routing is enabled."),
+    )
+    query_graph_context: str | None = Field(
+        None,
+        description=(
+            "Query-level Knowledge Graph context. Contains entities and relationships "
+            "related to the search query. Present when QUERY_ENRICHMENT or "
+            "PARALLEL_HYBRID mode is active and entities were found in the graph."
+        ),
     )
     results: list[SearchResultItem] = Field(description="Ranked search results.")
     total_results: int = Field(description="Number of results returned.")

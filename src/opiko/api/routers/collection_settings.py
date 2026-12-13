@@ -71,6 +71,9 @@ _EFFECTIVE_KEYS = (
     "api_request_timeout",
     "health_check_timeout",
     "default_collection",
+    "graph_enricher_enabled",
+    "graph_enricher_default_mode",
+    "graph_enricher_gliner_threshold",
 )
 
 

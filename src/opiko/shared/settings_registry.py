@@ -89,6 +89,12 @@ SETTINGS_CATEGORIES: dict[str, SettingCategory] = {
     "pre_retrieve_strategy": SettingCategory.safe,
     "pre_retrieve_model": SettingCategory.careful,
     "pre_retrieve_max_queries": SettingCategory.safe,
+    # Graph Enricher
+    "graph_enricher_enabled": SettingCategory.safe,
+    "graph_enricher_default_mode": SettingCategory.safe,
+    "graph_enricher_gliner_threshold": SettingCategory.safe,
+    "graph_enricher_trust_score_min": SettingCategory.careful,
+    "graph_chat_model": SettingCategory.careful,
 }
 
 OVERRIDABLE_SETTINGS: frozenset[str] = frozenset(SETTINGS_CATEGORIES)
@@ -157,6 +163,13 @@ CAREFUL_WARNINGS: dict[str, str] = {
     "route_model": ("Query routing will use the new model on the next classification."),
     "pre_retrieve_model": (
         "Query transformation will use the new model on the next query."
+    ),
+    "graph_enricher_trust_score_min": (
+        "Lowering this threshold allows less-certain entities into graph context. "
+        "Raising it may reduce context coverage."
+    ),
+    "graph_chat_model": (
+        "Changing the chat model affects response quality and cost on the next request."
     ),
 }
 

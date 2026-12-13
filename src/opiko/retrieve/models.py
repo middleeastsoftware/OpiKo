@@ -74,6 +74,7 @@ class EnrichedResult(BaseModel):
     entities: list[str] | None = None
     keywords: list[str] | None = None
     parent_content: str | None = None
+    graph_context: str | None = None
 
 
 class SearchResponse(BaseModel):

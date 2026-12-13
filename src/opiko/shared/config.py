@@ -74,6 +74,25 @@ class OpiKoSettings(BaseSettings):
     qdrant_port: int = 6333
     qdrant_grpc_port: int = 6334
 
+    # Neo4j
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: str = ""
+    neo4j_max_connection_pool_size: int = 50
+    neo4j_enabled: bool = True
+
+    # Graph Enricher
+    graph_enricher_enabled: bool = True
+    graph_enricher_default_mode: str = "PARALLEL_HYBRID"
+    graph_enricher_gliner_model: str = "urchade/gliner_multi-v2.1"
+    graph_enricher_gliner_threshold: float = 0.5
+    graph_enricher_trust_score_min: float = 0.6
+    graph_chat_model: str = "gpt-4o"
+
+    # Knowledge Graph API
+    kg_api_base_url: str = "http://localhost:8000"
+    kg_api_key: str = ""
+
     # Embedding
     embedding_provider: str = "openai"
     embedding_model: str = "text-embedding-3-small"
