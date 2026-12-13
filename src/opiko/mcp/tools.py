@@ -19,7 +19,9 @@ def _ctx_parts(ctx: Context) -> tuple:
 
     Returns (conn, settings, settings_resolver, resolver).
     """
-    lc = ctx.request_context.lifespan_context
+    request_context = ctx.request_context
+    assert request_context is not None  # always set within a request
+    lc = request_context.lifespan_context
     conn = lc["conn"]
     settings = lc["settings"]
     settings_resolver = lc["settings_resolver"]
@@ -498,7 +500,9 @@ async def store_credential(
     Provider examples: 'openai', 'cohere', 'anthropic'.
     The key is encrypted at rest using Fernet.
     """
-    lc = ctx.request_context.lifespan_context
+    request_context = ctx.request_context
+    assert request_context is not None  # always set within a request
+    lc = request_context.lifespan_context
     cred_repo = lc["cred_repo"]
     if cred_repo is None:
         return {"error": "Credential storage requires OPIKO_CREDENTIAL_ENCRYPTION_KEY"}

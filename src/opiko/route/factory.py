@@ -20,9 +20,7 @@ async def get_router(
         from opiko.generate import get_llm_client
         from opiko.route.llm_router import LLMRouter
 
-        client = await get_llm_client(
-            settings.route_model, settings, resolver=resolver
-        )
+        client = await get_llm_client(settings.route_model, settings, resolver=resolver)
         return LLMRouter(client)
 
     from opiko.route.rule_router import RuleRouter

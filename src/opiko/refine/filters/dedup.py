@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from opentelemetry import trace
 
+from opiko.refine.models import DroppedChunk
 from opiko.retrieve.models import EnrichedResult
 
 tracer = trace.get_tracer(__name__)
@@ -13,18 +14,29 @@ tracer = trace.get_tracer(__name__)
 class HashDedup:
     """Remove exact-duplicate chunks by content_hash. O(1) set lookup."""
 
-    def __call__(self, chunks: list[EnrichedResult]) -> list[EnrichedResult]:
+    def apply(
+        self, chunks: list[EnrichedResult]
+    ) -> tuple[list[EnrichedResult], list[DroppedChunk]]:
+        """Dedup by hash, returning ``(survivors, dropped)``."""
         with tracer.start_as_current_span("refine.filter.hash_dedup") as span:
             seen: set[str] = set()
             result: list[EnrichedResult] = []
+            dropped: list[DroppedChunk] = []
             for chunk in chunks:
                 if chunk.content_hash not in seen:
                     seen.add(chunk.content_hash)
                     result.append(chunk)
+                else:
+                    dropped.append(
+                        DroppedChunk(chunk_id=chunk.chunk_id, reason="hash_dedup")
+                    )
             span.set_attribute("input_count", len(chunks))
             span.set_attribute("output_count", len(result))
             span.set_attribute("removed_count", len(chunks) - len(result))
-            return result
+            return result, dropped
+
+    def __call__(self, chunks: list[EnrichedResult]) -> list[EnrichedResult]:
+        return self.apply(chunks)[0]
 
 
 class SemanticDedup:
@@ -33,7 +45,10 @@ class SemanticDedup:
     def __init__(self, threshold: float = 0.95) -> None:
         self._threshold = threshold
 
-    def __call__(self, chunks: list[EnrichedResult]) -> list[EnrichedResult]:
+    def apply(
+        self, chunks: list[EnrichedResult]
+    ) -> tuple[list[EnrichedResult], list[DroppedChunk]]:
+        """Dedup by cosine similarity, returning ``(survivors, dropped)``."""
         with tracer.start_as_current_span("refine.filter.semantic_dedup") as span:
             span.set_attribute("input_count", len(chunks))
             span.set_attribute("threshold", self._threshold)
@@ -49,7 +64,7 @@ class SemanticDedup:
 
             if len(indexed) < 2:
                 span.set_attribute("output_count", len(chunks))
-                return list(chunks)
+                return list(chunks), []
 
             # Pairwise cosine similarity
             embeddings = np.array([c.embedding for _, c in indexed])
@@ -78,7 +93,15 @@ class SemanticDedup:
                             break
 
             kept = [c for idx, (_, c) in enumerate(indexed) if idx not in drop]
+            dropped = [
+                DroppedChunk(chunk_id=c.chunk_id, reason="semantic_dedup")
+                for idx, (_, c) in enumerate(indexed)
+                if idx in drop
+            ]
             result = no_emb + kept
 
             span.set_attribute("output_count", len(result))
-            return result
+            return result, dropped
+
+    def __call__(self, chunks: list[EnrichedResult]) -> list[EnrichedResult]:
+        return self.apply(chunks)[0]

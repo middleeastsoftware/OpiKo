@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -56,6 +57,38 @@ async def test_complete_returns_string(client):
         result = await client.complete("Say hello")
         assert result == "Hello world"
         mock.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_complete_forwards_timeout_to_litellm():
+    """A configured timeout must bound the underlying LLM call."""
+    timed_client = LiteLLMClient(model="gpt-4o-mini", api_key="k", timeout=12.5)
+    with patch("litellm.acompletion", new_callable=AsyncMock) as mock:
+        mock.return_value = _mock_response("hi")
+        await timed_client.complete("x")
+        assert mock.call_args.kwargs.get("timeout") == 12.5
+
+
+@pytest.mark.asyncio
+async def test_complete_omits_timeout_when_unset(client):
+    """No timeout configured -> don't send one (litellm keeps its default)."""
+    with patch("litellm.acompletion", new_callable=AsyncMock) as mock:
+        mock.return_value = _mock_response("hi")
+        await client.complete("x")
+        assert "timeout" not in mock.call_args.kwargs
+
+
+@pytest.mark.asyncio
+async def test_complete_hard_caps_slow_call():
+    """A call slower than the timeout is cut off (wall-clock), not amplified."""
+    timed_client = LiteLLMClient(model="gpt-4o-mini", api_key="k", timeout=0.05)
+
+    async def _slow(**_kw):
+        await asyncio.sleep(2.0)
+        return _mock_response("late")
+
+    with patch("litellm.acompletion", new=_slow), pytest.raises(TimeoutError):
+        await timed_client.complete("x")
 
 
 @pytest.mark.asyncio

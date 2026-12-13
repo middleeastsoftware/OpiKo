@@ -1,4 +1,5 @@
 """Thread-safe singleton registry for TurboQuantEncoder instances."""
+
 from __future__ import annotations
 
 import threading

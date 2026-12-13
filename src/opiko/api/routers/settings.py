@@ -105,7 +105,7 @@ async def get_provider_status(
             conn.pg_session_factory, settings.credential_encryption_key
         )
         rows = await repo.list_credentials()
-        db_providers = {r["provider"] for r in rows if r["is_active"]}
+        db_providers = {str(r["provider"]) for r in rows if r["is_active"]}
 
     statuses: list[ProviderStatus] = []
     for name, env_field in PROVIDER_ENV_REGISTRY.items():

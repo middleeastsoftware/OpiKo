@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import uuid
 
-import pytest
-
 from opiko.refine.filters.merge import AdjacentMerger
 from tests.unit.refine.conftest import make_enriched_result
 

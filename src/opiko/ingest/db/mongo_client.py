@@ -24,9 +24,11 @@ async def ensure_mongo_indexes(db: AsyncIOMotorDatabase) -> None:  # type: ignor
     """Create indexes for all MongoDB collections (idempotent)."""
     from opiko.ingest.repositories.mongo_enrichment import MongoEnrichmentRepo
     from opiko.ingest.repositories.mongo_metadata import MongoMetadataRepo
+    from opiko.pipeline.repositories.mongo_trace import MongoTraceRepo
 
     await MongoMetadataRepo(db).ensure_indexes()
     await MongoEnrichmentRepo(db).ensure_indexes()
+    await MongoTraceRepo(db).ensure_indexes()
 
 
 __all__ = ["create_mongo_client", "ensure_mongo_indexes", "get_mongo_database"]

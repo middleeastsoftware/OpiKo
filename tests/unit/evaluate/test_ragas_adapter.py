@@ -79,6 +79,22 @@ async def test_evaluate_all_clamps_out_of_range(adapter):
             assert r.score <= 1.0
 
 
+def test_get_llm_wrapper_returns_langchain_wrapper(adapter):
+    """LLM wrapper must be a valid RAGAS wrapper, not raise ImportError."""
+    from ragas.llms import LangchainLLMWrapper
+
+    wrapper = adapter._get_llm_wrapper()
+    assert isinstance(wrapper, LangchainLLMWrapper)
+
+
+def test_get_embeddings_wrapper_returns_langchain_wrapper(adapter):
+    """answer_relevancy needs embeddings; wrapper must construct cleanly."""
+    from ragas.embeddings import LangchainEmbeddingsWrapper
+
+    wrapper = adapter._get_embeddings_wrapper()
+    assert isinstance(wrapper, LangchainEmbeddingsWrapper)
+
+
 @pytest.mark.asyncio
 async def test_context_recall_without_ground_truth(adapter):
     result = await adapter.evaluate_context_recall(
@@ -89,3 +105,12 @@ async def test_context_recall_without_ground_truth(adapter):
     )
     assert result.score == 0.0
     assert "ground_truth" in (result.reason or "")
+
+
+@pytest.mark.asyncio
+async def test_hallucination_without_ground_truth_skipped(adapter):
+    """NoiseSensitivity needs a reference; skip cleanly instead of erroring."""
+    result = await adapter.evaluate_hallucination("query", "answer", ["ctx"])
+    assert result.score == 0.0
+    assert "ground_truth" in (result.reason or "")
+    assert "Metric failed" not in (result.reason or "")

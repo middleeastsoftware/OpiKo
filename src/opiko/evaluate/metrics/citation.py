@@ -37,14 +37,14 @@ class CitationAccuracyMetric:
     async def evaluate(
         self,
         answer: str,
-        citations: list[EvalCitation],
+        citations: list[EvalCitation] | None,
         context_chunks: list[EvalChunk],
     ) -> MetricScore:
         with tracer.start_as_current_span("evaluate.citation.evaluate") as span:
             markers = _MARKER_RE.findall(answer)
-            span.set_attribute("citation_count", len(citations))
 
             if not markers:
+                span.set_attribute("citation_count", 0)
                 span.set_attribute("verified_count", 0)
                 span.set_attribute("score", 0.0)
                 return MetricScore(
@@ -53,21 +53,33 @@ class CitationAccuracyMetric:
                     reason="No citations found in answer",
                 )
 
+            # Resolve 0-based citation indices. Explicit citations take
+            # precedence; otherwise derive them from the [N] markers found
+            # in the answer (markers are 1-based, so subtract 1).
+            if citations:
+                indices = [c.index for c in citations]
+            else:
+                indices = sorted({int(m) - 1 for m in markers})
+
+            span.set_attribute("citation_count", len(indices))
+
             # Build chunk lookup by index
             chunk_by_index: dict[int, EvalChunk] = {
                 i: c for i, c in enumerate(context_chunks)
             }
 
-            # Verify each citation
-            tasks = []
-            for citation in citations:
-                claim = self._extract_claim(answer, citation.index + 1)
-                chunk = chunk_by_index.get(citation.index)
-                tasks.append(self._verify_one(claim, chunk))
+            # Verify each citation against its referenced chunk
+            tasks = [
+                self._verify_one(
+                    self._extract_claim(answer, idx + 1),
+                    chunk_by_index.get(idx),
+                )
+                for idx in indices
+            ]
 
             results = await asyncio.gather(*tasks)
             verified = sum(results)
-            total = len(citations)
+            total = len(indices)
             score = verified / total if total > 0 else 0.0
             score = max(0.0, min(1.0, score))
 

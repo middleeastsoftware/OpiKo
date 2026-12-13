@@ -74,9 +74,7 @@ class TestParentChildChunking:
             mock = MagicMock()
             if config.chunk_size == 2048:
                 # Parent chunker
-                mock.chunk.return_value = [
-                    _mock_chonkie_chunk(t) for t in parent_texts
-                ]
+                mock.chunk.return_value = [_mock_chonkie_chunk(t) for t in parent_texts]
             elif config.chunk_size == 256:
                 # Child chunker — returns children per parent content
                 def chunk_children(text: str) -> list[MagicMock]:

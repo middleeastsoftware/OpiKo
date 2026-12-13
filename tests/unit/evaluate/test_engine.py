@@ -103,9 +103,14 @@ async def test_evaluate_happy_path(engine):
 
 
 @pytest.mark.asyncio
-async def test_evaluate_no_citations(engine):
+async def test_citation_metric_invoked_without_explicit_citations(
+    engine, mock_citation
+):
+    """Engine must delegate to the citation metric (which derives [N] markers
+    from the answer) even when request.citations is None — not short-circuit."""
     result = await engine.evaluate(_request(citations=None))
-    assert result.citation_accuracy == 0.0
+    mock_citation.evaluate.assert_awaited_once()
+    assert result.citation_accuracy == 0.9
 
 
 @pytest.mark.asyncio

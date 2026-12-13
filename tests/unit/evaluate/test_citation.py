@@ -82,3 +82,32 @@ async def test_index_out_of_range(metric):
     answer = "Something [6]."
     result = await metric.evaluate(answer, citations, chunks)
     assert result.score == 0.0
+
+
+@pytest.mark.asyncio
+async def test_derives_citations_from_markers_when_none(metric):
+    """When no explicit citations are passed, derive them from [N] markers."""
+    chunks = [_chunk("The earth is round")]
+    answer = "The earth is round [1]."
+    result = await metric.evaluate(answer, None, chunks)
+    assert result.score == 1.0
+    assert "1/1" in (result.reason or "")
+
+
+@pytest.mark.asyncio
+async def test_derives_citations_from_markers_when_empty(metric):
+    """Empty citations list also falls back to marker derivation."""
+    metric._judge.complete = AsyncMock(side_effect=["yes", "no"])
+    chunks = [_chunk("chunk0"), _chunk("chunk1")]
+    answer = "Fact one [1]. Fact two [2]."
+    result = await metric.evaluate(answer, [], chunks)
+    assert result.score == 0.5
+
+
+@pytest.mark.asyncio
+async def test_derived_marker_out_of_range_not_verified(metric):
+    """A [2] marker with only one context chunk cannot be verified."""
+    chunks = [_chunk("only chunk")]
+    answer = "Real fact [1]. Hallucinated [2]."
+    result = await metric.evaluate(answer, None, chunks)
+    assert result.score == 0.5  # [1] verified, [2] has no chunk

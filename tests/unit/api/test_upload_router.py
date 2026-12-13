@@ -13,6 +13,7 @@ from opiko.api.app import create_app
 from opiko.api.deps import (
     get_connections,
     get_settings,
+    get_settings_resolver,
     get_upload_handler,
 )
 from opiko.ingest.db.pg_models import JobStatus
@@ -46,8 +47,14 @@ def app():
     mock_conn.mongo_db = MagicMock()
     mock_conn.qdrant_client = MagicMock()
 
+    # The upload endpoint resolves collection-level chunking settings; provide
+    # a stub resolver so the dependency doesn't read unset app.state.
+    mock_resolver = MagicMock()
+    mock_resolver.get_effective_for_collection = AsyncMock(return_value={})
+
     app.dependency_overrides[get_connections] = lambda: mock_conn
     app.dependency_overrides[get_settings] = lambda: _make_settings()
+    app.dependency_overrides[get_settings_resolver] = lambda: mock_resolver
     yield app
     app.dependency_overrides.clear()
 

@@ -170,7 +170,10 @@ class ChunkingConfig(BaseModel):
             msg = "chunk_overlap must be less than chunk_size"
             raise ValueError(msg)
         if self.parent_child_enabled and self.parent_size <= self.child_size:
-            msg = "parent_size must be greater than child_size when parent_child_enabled is True"
+            msg = (
+                "parent_size must be greater than child_size "
+                "when parent_child_enabled is True"
+            )
             raise ValueError(msg)
         return self
 

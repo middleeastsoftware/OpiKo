@@ -107,9 +107,7 @@ class ChonkieChunker(BaseChunker):
         except Exception as exc:
             raise ChunkerError(f"Chunking failed: {exc}") from exc
 
-    def _inject_context(
-        self, chunks: list[Chunk], document: Document
-    ) -> list[Chunk]:
+    def _inject_context(self, chunks: list[Chunk], document: Document) -> list[Chunk]:
         """Prepend document context to each chunk's content."""
         from pathlib import Path
 
@@ -127,25 +125,19 @@ class ChonkieChunker(BaseChunker):
             for chunk in chunks
         ]
 
-    async def _chunk_parent_child(
-        self, doc: Document, span: Any
-    ) -> list[Chunk]:
+    async def _chunk_parent_child(self, doc: Document, span: Any) -> list[Chunk]:
         """Two-pass chunking: large parents, then small children per parent."""
         now = datetime.now(UTC)
 
         # Pass 1: chunk with parent_size
         parent_chunker = self._create_chunker(
-            self._config.model_copy(
-                update={"chunk_size": self._config.parent_size}
-            )
+            self._config.model_copy(update={"chunk_size": self._config.parent_size})
         )
         raw_parents = await asyncio.to_thread(parent_chunker.chunk, doc.content)
 
         # Pass 2: for each parent, chunk with child_size
         child_chunker = self._create_chunker(
-            self._config.model_copy(
-                update={"chunk_size": self._config.child_size}
-            )
+            self._config.model_copy(update={"chunk_size": self._config.child_size})
         )
 
         all_chunks: list[Chunk] = []
@@ -168,9 +160,7 @@ class ChonkieChunker(BaseChunker):
             global_index += 1
 
             # Sub-chunk the parent's content
-            raw_children = await asyncio.to_thread(
-                child_chunker.chunk, raw_parent.text
-            )
+            raw_children = await asyncio.to_thread(child_chunker.chunk, raw_parent.text)
             for raw_child in raw_children:
                 child_chunk = Chunk(
                     id=uuid.uuid4(),
@@ -189,14 +179,10 @@ class ChonkieChunker(BaseChunker):
 
         # Update total_chunks on all chunks
         total = len(all_chunks)
-        all_chunks = [
-            c.model_copy(update={"total_chunks": total}) for c in all_chunks
-        ]
+        all_chunks = [c.model_copy(update={"total_chunks": total}) for c in all_chunks]
 
         span.set_attribute("chunks.count", total)
         span.set_attribute("chunks.parents", len(raw_parents))
-        span.set_attribute(
-            "chunks.children", total - len(raw_parents)
-        )
+        span.set_attribute("chunks.children", total - len(raw_parents))
 
         return all_chunks

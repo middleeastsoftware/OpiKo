@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import delete, select
+from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.sql import func
 
@@ -88,7 +88,7 @@ class PgCollectionSettingsRepo(PgRepoBase):
                     CollectionSettingModel.key == key,
                 )
             )
-            return result.rowcount > 0
+            return cast("CursorResult[Any]", result).rowcount > 0
 
     async def delete_all(self, collection: str) -> int:
         """Remove all settings for a collection.
@@ -101,7 +101,7 @@ class PgCollectionSettingsRepo(PgRepoBase):
                     CollectionSettingModel.collection == collection,
                 )
             )
-            return result.rowcount
+            return cast("CursorResult[Any]", result).rowcount
 
     @staticmethod
     def _unwrap(wrapped: dict | None) -> Any:

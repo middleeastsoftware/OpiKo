@@ -49,7 +49,12 @@ class RagasAdapter:
             span.set_attribute("context_count", len(contexts))
 
             try:
-                if metric_name == "context_recall" and ground_truth is None:
+                # Both LLMContextRecall and NoiseSensitivity (hallucination)
+                # require a reference answer; skip cleanly when absent.
+                if (
+                    metric_name in ("context_recall", "hallucination")
+                    and ground_truth is None
+                ):
                     return MetricScore(
                         name=metric_name,
                         score=0.0,
@@ -94,8 +99,17 @@ class RagasAdapter:
                     )
                 else:
                     metric_cls = metric_map[metric_name]
-                    metric_instance = metric_cls(llm=self._get_llm_wrapper())  # type: ignore[operator]
+                    metric_kwargs: dict[str, object] = {
+                        "llm": self._get_llm_wrapper(),
+                    }
+                    # ResponseRelevancy (answer_relevancy) also needs embeddings
+                    if metric_name == "answer_relevancy":
+                        metric_kwargs["embeddings"] = self._get_embeddings_wrapper()
+                    metric_instance = metric_cls(**metric_kwargs)  # type: ignore[operator]
 
+                # NOTE: RAGAS calls nest_asyncio.apply() at import time, which
+                # cannot patch uvloop. The server therefore runs on the standard
+                # asyncio loop (see `opiko serve`, uvicorn loop="asyncio").
                 score = await metric_instance.single_turn_ascore(sample)
                 score = max(0.0, min(1.0, float(score)))
 
@@ -115,13 +129,31 @@ class RagasAdapter:
                 )
 
     def _get_llm_wrapper(self) -> object:
-        """Get RAGAS-compatible LLM wrapper."""
-        from ragas.llms import LitellmLLMWrapper
+        """Wrap the judge model as a RAGAS-compatible LLM.
 
-        return LitellmLLMWrapper(
-            model_name=self._model,
-            api_key=getattr(self._judge._client, "_api_key", "") or "",
+        RAGAS 0.2 exposes ``LangchainLLMWrapper``; we back it with a
+        ``ChatOpenAI`` instance using the resolved judge model and key.
+        """
+        from langchain_openai import ChatOpenAI
+        from ragas.llms import LangchainLLMWrapper
+
+        model = self._model.split("/")[-1]  # strip any "provider/" prefix
+        api_key = getattr(self._judge._client, "_api_key", "") or None
+        return LangchainLLMWrapper(
+            ChatOpenAI(model=model, api_key=api_key, temperature=0.0),
         )
+
+    def _get_embeddings_wrapper(self) -> object:
+        """Wrap OpenAI embeddings as a RAGAS-compatible embeddings model.
+
+        Required by metrics such as answer relevancy, which embed the
+        generated questions and compare them against the original query.
+        """
+        from langchain_openai import OpenAIEmbeddings
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+
+        api_key = getattr(self._judge._client, "_api_key", "") or None
+        return LangchainEmbeddingsWrapper(OpenAIEmbeddings(openai_api_key=api_key))
 
     async def evaluate_faithfulness(
         self,

@@ -15,6 +15,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 import opiko.evaluate.db.pg_models  # noqa: E402
+import opiko.pipeline.db.pg_models  # noqa: E402
 import opiko.refine.db.pg_models  # noqa: E402
 import opiko.retrieve.db.pg_models  # noqa: E402
 import opiko.shared.db.pg_models  # noqa: E402, F401

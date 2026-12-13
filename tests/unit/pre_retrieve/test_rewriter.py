@@ -12,7 +12,9 @@ from opiko.pre_retrieve.rewriter import QueryRewriter
 @pytest.fixture
 def mock_client() -> AsyncMock:
     client = AsyncMock()
-    client.complete = AsyncMock(return_value="  What are the main findings of the study?  ")
+    client.complete = AsyncMock(
+        return_value="  What are the main findings of the study?  "
+    )
     return client
 
 
@@ -41,7 +43,9 @@ async def test_rewrite_strips_whitespace(rewriter: QueryRewriter) -> None:
     assert result[0].transformed_text == "What are the main findings of the study?"
 
 
-async def test_rewrite_calls_llm(rewriter: QueryRewriter, mock_client: AsyncMock) -> None:
+async def test_rewrite_calls_llm(
+    rewriter: QueryRewriter, mock_client: AsyncMock
+) -> None:
     await rewriter.transform("test query")
     mock_client.complete.assert_awaited_once()
     prompt = mock_client.complete.call_args[0][0]

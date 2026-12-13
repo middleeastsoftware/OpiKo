@@ -1,4 +1,5 @@
 """Validation utilities for TurboQuant distortion and recall measurement."""
+
 from __future__ import annotations
 
 import numpy as np

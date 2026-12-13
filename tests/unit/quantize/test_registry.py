@@ -1,8 +1,6 @@
 """Tests for encoder singleton registry."""
-import threading
 
-import numpy as np
-import pytest
+import threading
 
 from opiko.quantize.registry import clear_registry, get_encoder
 

@@ -66,7 +66,9 @@ class TestListOverrides:
         assert resp.status_code == 200
         overrides = resp.json()["overrides"]
         assert len(overrides) == len(
-            __import__("opiko.shared.settings_registry", fromlist=["SETTINGS_CATEGORIES"]).SETTINGS_CATEGORIES
+            __import__(
+                "opiko.shared.settings_registry", fromlist=["SETTINGS_CATEGORIES"]
+            ).SETTINGS_CATEGORIES
         )
 
     def test_includes_category_and_source(self, app) -> None:

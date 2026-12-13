@@ -55,9 +55,7 @@ class TestSearchImpl:
         mock_response.results = []
         mock_engine.search = AsyncMock(return_value=mock_response)
 
-        result = await _search_impl(
-            query="no match", engine=mock_engine, top_k=5
-        )
+        result = await _search_impl(query="no match", engine=mock_engine, top_k=5)
 
         assert result["total_results"] == 0
         assert result["results"] == []
@@ -93,9 +91,7 @@ class TestSearchImpl:
         mock_response.results = []
         mock_engine.search = AsyncMock(return_value=mock_response)
 
-        result = await _search_impl(
-            query="test", engine=mock_engine, top_k=5
-        )
+        result = await _search_impl(query="test", engine=mock_engine, top_k=5)
 
         assert result["latency_ms"] == 42.6
 
@@ -120,9 +116,7 @@ class TestSearchImpl:
 
         mock_engine.search = AsyncMock(return_value=mock_response)
 
-        result = await _search_impl(
-            query="enriched query", engine=mock_engine, top_k=5
-        )
+        result = await _search_impl(query="enriched query", engine=mock_engine, top_k=5)
 
         assert result["results"][0]["summary"] == "A brief summary"
         assert result["results"][0]["entities"] == ["Entity1", "Entity2"]

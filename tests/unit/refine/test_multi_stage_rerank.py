@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import uuid
 from unittest.mock import AsyncMock, patch
-
-import pytest
 
 from opiko.refine.models import RefineConfig, RerankStage
 from opiko.refine.pipeline import RefinePipeline
@@ -102,7 +99,9 @@ class TestMultiStageRerank:
         assert result.output_count == 2
         assert any("rerank:cohere" in s for s in result.steps_applied)
         # Should NOT have multi-stage format
-        assert not any(":3" in s or ":2" in s for s in result.steps_applied if "top_n" not in s)
+        assert not any(
+            ":3" in s or ":2" in s for s in result.steps_applied if "top_n" not in s
+        )
 
     @patch("opiko.refine.pipeline.get_reranker")
     async def test_stages_override_single_reranker(

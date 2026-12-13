@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -95,7 +96,7 @@ class PgEvalLogRepo(PgRepoBase):
         limit: int = 20,
         *,
         session: AsyncSession | None = None,
-    ) -> list[EvalLogModel]:
+    ) -> Sequence[EvalLogModel]:
         async with self._session_scope(session) as s:
             stmt = (
                 select(EvalLogModel)

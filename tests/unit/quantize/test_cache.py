@@ -1,5 +1,7 @@
 """Tests for quantized embedding cache."""
+
 import hashlib
+import threading
 
 import numpy as np
 import pytest
@@ -29,7 +31,7 @@ class TestCache:
     def test_lru_eviction(self, cache):
         vecs = [np.random.default_rng(i).standard_normal(64).tolist() for i in range(6)]
         keys = [f"key_{i}" for i in range(6)]
-        for k, v in zip(keys, vecs):
+        for k, v in zip(keys, vecs, strict=True):
             cache.put(k, v)
         assert cache.get(keys[0]) is None
         assert cache.get(keys[5]) is not None
@@ -50,9 +52,6 @@ class TestCache:
         # Compare against naive float64 storage (8 bytes per element)
         raw_bytes = 5 * 64 * 8
         assert cache.memory_bytes < raw_bytes
-
-
-import threading
 
 
 class TestCacheThreadSafety:

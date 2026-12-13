@@ -1,4 +1,5 @@
 """Tests for the combined TurboQuant encoder."""
+
 import numpy as np
 import pytest
 

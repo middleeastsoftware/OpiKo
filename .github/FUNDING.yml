@@ -1,0 +1,16 @@
+# Funding platforms for the "Sponsor" button on this repository.
+# Docs: https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+
+# GitHub Sponsors — owner of the OpiKo repository.
+# Replace with your personal handle (e.g. berkkirik) if sponsorships
+# should go to your individual account instead of the org.
+github: [middleeastsoftware]
+
+# --- Other platforms (uncomment and fill in to enable) ---
+# patreon: <username>
+# open_collective: <slug>
+# ko_fi: <username>
+# buy_me_a_coffee: <username>
+# liberapay: <username>
+# polar: <username>
+# custom: ["https://your-donate-page.example"]

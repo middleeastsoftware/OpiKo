@@ -62,9 +62,7 @@ class TestHybridSearchEngine:
 
         # Sparse results overlap partially: cid2 and cid3 appear, cid1 does not
         sparse_searcher = AsyncMock()
-        sparse_searcher.search = AsyncMock(
-            return_value=[(cid2, 0.8), (cid3, 0.6)]
-        )
+        sparse_searcher.search = AsyncMock(return_value=[(cid2, 0.8), (cid3, 0.6)])
 
         hybrid = HybridSearchEngine(dense_engine, sparse_searcher)
         query = SearchQuery(text="test query", top_k=10)
@@ -140,9 +138,7 @@ class TestHybridSearchEngine:
         dense_engine.search = AsyncMock(return_value=dense_response)
 
         sparse_searcher = AsyncMock()
-        sparse_searcher.search = AsyncMock(
-            return_value=[(uuid.uuid4(), 0.5)]
-        )
+        sparse_searcher.search = AsyncMock(return_value=[(uuid.uuid4(), 0.5)])
 
         hybrid = HybridSearchEngine(dense_engine, sparse_searcher)
         query = SearchQuery(text="test", top_k=10)
@@ -153,9 +149,7 @@ class TestHybridSearchEngine:
     @pytest.mark.asyncio
     async def test_respects_top_k(self) -> None:
         """Only top_k results are returned after RRF merge."""
-        results = [
-            _make_enriched_result(score=0.9 - i * 0.1) for i in range(5)
-        ]
+        results = [_make_enriched_result(score=0.9 - i * 0.1) for i in range(5)]
         dense_response = _make_search_response(results)
 
         dense_engine = AsyncMock()

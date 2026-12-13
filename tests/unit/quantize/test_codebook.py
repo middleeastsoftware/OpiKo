@@ -1,8 +1,8 @@
 """Tests for Lloyd-Max codebook generation."""
-import numpy as np
-import pytest
 
-from opiko.quantize.codebook import compute_codebook, beta_pdf
+import numpy as np
+
+from opiko.quantize.codebook import beta_pdf, compute_codebook
 
 
 class TestBetaPdf:
